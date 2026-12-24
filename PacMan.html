@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pac-Man Arcade — Cheat Mode Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --neon-blue: #2563eb;
+      --neon-cyan: #22d3ee;
+      --pac-yellow: #facc15;
+      --arcade-bg: #05050a;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 10%, #111827 0%, #05050a 70%);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .arcade-font {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 580px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(5, 7, 15, 0.98));
+      border: 2px solid rgba(59, 130, 246, 0.45);
+      border-radius: 22px;
+      box-shadow:
+        0 0 35px rgba(37, 99, 235, 0.25),
+        inset 0 0 20px rgba(37, 99, 235, 0.12);
+      padding: 14px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 19 / 21;
+      background: #020308;
+      border-radius: 14px;
+      border: 2px solid #1d4ed8;
+      box-shadow: 0 0 22px rgba(37, 99, 235, 0.35), inset 0 0 18px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Overlay for Start / Game Over / Level Clear */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(2, 4, 12, 0.78);
+      backdrop-filter: blur(4px);
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Arcade Buttons */
+    .arcade-btn {
+      font-family: 'Press Start 2P', monospace;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.15s ease;
+    }
+
+    .arcade-btn:active {
+      transform: translateY(2px) scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+      color: #09090b;
+      border-color: #fef08a;
+      box-shadow: 0 4px 0 #a16207, 0 0 20px rgba(250, 204, 21, 0.35);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    /* Cheat Mode Toggle Bar */
+    .cheat-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 2px solid rgba(34, 211, 238, 0.35);
+      background: rgba(8, 47, 73, 0.35);
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .cheat-bar.active {
+      border-color: #22d3ee;
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.22), rgba(59, 130, 246, 0.28));
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.35);
+    }
+
+    .toggle-track {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 2px solid #475569;
+      transition: all 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .cheat-bar.active .toggle-track {
+      background: #06b6d4;
+      border-color: #a5f3fc;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
+    }
+
+    .toggle-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .cheat-bar.active .toggle-thumb {
+      transform: translateX(24px);
+      background: #ffffff;
+    }
+
+    /* D-Pad Buttons */
+    .dpad-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid #334155;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #020617;
+      transition: transform 0.08s ease, border-color 0.15s ease, color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .dpad-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #020617;
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { text-shadow: 0 0 10px rgba(250, 204, 21, 0.6); }
+      50% { text-shadow: 0 0 22px rgba(250, 204, 21, 1); }
+    }
+
+    .title-glow {
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <!-- Header / Title -->
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div>
+        <h1 class="arcade-font text-yellow-400 text-base sm:text-lg title-glow leading-tight">
+          PAC-MAN
+        </h1>
+        <p class="text-[11px] text-cyan-300/80 tracking-wide mt-0.5">
+          Retro Neon Arcade • Arrow Keys / WASD
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="pauseBtn" class="arcade-btn bg-slate-800 text-slate-200 border-slate-600 text-[10px] px-3 py-2 hover:border-cyan-400">
+          PAUSE
+        </button>
+        <button id="restartBtn" class="arcade-btn bg-blue-700 text-white border-blue-400 text-[10px] px-3 py-2 hover:bg-blue-600">
+          RESET
+        </button>
+      </div>
+    </div>
+
+    <!-- HUD Stats -->
+    <div class="grid grid-cols-4 gap-2 mb-3 text-center">
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl py-2 px-1">
+        <div class="text-[9px] text-slate-400 arcade-font">SCORE</div>
+        <div id="scoreDisplay" class="arcade-font text-xs sm:text-sm text-white mt-1">0</div>
+      </div>
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl py-2 px-1">
+        <div class="text-[9px] text-slate-400 arcade-font">HIGH</div>
+        <div id="highScoreDisplay" class="arcade-font text-xs sm:text-sm text-yellow-300 mt-1">0</div>
+      </div>
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl py-2 px-1">
+        <div class="text-[9px] text-slate-400 arcade-font">LEVEL</div>
+        <div id="levelDisplay" class="arcade-font text-xs sm:text-sm text-cyan-300 mt-1">1</div>
+      </div>
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl py-2 px-1">
+        <div class="text-[9px] text-slate-400 arcade-font">LIVES</div>
+        <div id="livesDisplay" class="flex items-center justify-center gap-1 mt-1 min-h-[16px]"></div>
+      </div>
+    </div>
+
+    <!-- Prominent Cheat Mode Toggle Bar (Outside Canvas) -->
+    <label id="cheatBar" class="cheat-bar mb-3" for="cheatModeCheckbox">
+      <div class="flex items-center gap-3 min-w-0">
+        <input id="cheatModeCheckbox" type="checkbox" class="sr-only" />
+        <span class="text-xl leading-none" aria-hidden="true">👻</span>
+        <div class="min-w-0">
+          <div class="arcade-font text-[10px] sm:text-[11px] text-cyan-200 flex items-center gap-2 flex-wrap">
+            <span>CHEAT MODE: ALWAYS EAT GHOSTS</span>
+            <span id="cheatBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">OFF</span>
+          </div>
+          <div class="text-[11px] text-slate-300/80 mt-0.5 truncate">
+            Ghosts stay permanently blue &amp; edible — eat them anytime!
+          </div>
+        </div>
+      </div>
+      <div class="toggle-track" aria-hidden="true">
+        <div class="toggle-thumb"></div>
+      </div>
+    </label>
+
+    <!-- Game Canvas Wrapper -->
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Start / Pause / Game Over Overlay -->
+      <div id="overlay" class="overlay">
+        <h2 id="overlayTitle" class="arcade-font text-yellow-400 text-xl sm:text-2xl mb-3 title-glow">
+          READY?
+        </h2>
+        <p id="overlaySub" class="text-slate-200 text-xs sm:text-sm max-w-xs leading-relaxed mb-5">
+          Clear every pellet to advance. Toggle <span class="text-cyan-300 font-semibold">Cheat Mode</span> anytime to permanently eat ghosts!
+        </p>
+        <button id="overlayBtn" class="arcade-btn btn-primary">
+          PLAY
+        </button>
+      </div>
+    </div>
+
+    <!-- Touch / On-Screen Directional Controls -->
+    <div class="mt-4 flex flex-col items-center justify-center gap-1.5 sm:hidden" aria-label="Directional Controls">
+      <button class="dpad-btn" data-dir="up" aria-label="Move Up">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M12 6l7 10H5l7-10z"/></svg>
+      </button>
+      <div class="flex items-center gap-3">
+        <button class="dpad-btn" data-dir="left" aria-label="Move Left">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M6 12l10-7v14L6 12z"/></svg>
+        </button>
+        <button class="dpad-btn" data-dir="down" aria-label="Move Down">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18L5 8h14l-7 10z"/></svg>
+        </button>
+        <button class="dpad-btn" data-dir="right" aria-label="Move Right">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M18 12L8 19V5l10 7z"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * Pac-Man Arcade — Single-File Canvas Game
+     * Features:
+     * - Classic 19x21 maze with wrap-around tunnel
+     * - Pellets, power pellets, and level progression
+     * - 4 distinct ghosts (Blinky, Pinky, Inky, Clyde) with chase / frightened / eaten eye-return states
+     * - Prominent Cheat Mode ("Always Eat Ghosts"): keeps all ghosts permanently edible/blue
+     * - Smooth mouth animation, floating bonus score popups, keyboard + touch D-pad + swipe controls
+     */
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI Elements
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const highScoreDisplay = document.getElementById('highScoreDisplay');
+    const levelDisplay = document.getElementById('levelDisplay');
+    const livesDisplay = document.getElementById('livesDisplay');
+    const cheatCheckbox = document.getElementById('cheatModeCheckbox');
+    const cheatBar = document.getElementById('cheatBar');
+    const cheatBadge = document.getElementById('cheatBadge');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlaySub = document.getElementById('overlaySub');
+    const overlayBtn = document.getElementById('overlayBtn');
+
+    // Maze Legend:
+    // '#' = Wall, '.' = Pellet, 'o' = Power Pellet, ' ' = Empty, '-' = Ghost Door, 'G' = Ghost House Interior
+    const BASE_MAZE = [
+      '###################',
+      '#........#........#',
+      '#o##.###.#.###.##o#',
+      '#.................#',
+      '#.##.#.#####.#.##.#',
+      '#....#...#...#....#',
+      '####.### # ###.####',
+      '   #.#       #.#   ',
+      '####.# ##-## #.####',
+      '    .  #GGG#  .    ',
+      '####.# ##### #.####',
+      '   #.#       #.#   ',
+      '####.# ##### #.####',
+      '#........#........#',
+      '#.##.###.#.###.##.#',
+      '#o.#..... .....#.o#',
+      '##.#.#.#####.#.#.##',
+      '#....#...#...#....#',
+      '#.######.#.######.#',
+      '#.................#',
+      '###################'
+    ];
+
+    const ROWS = BASE_MAZE.length;    // 21
+    const COLS = BASE_MAZE[0].length; // 19
+
+    // Directions
+    const DIRS = {
+      up:    { x: 0,  y: -1, angle: -Math.PI / 2 },
+      down:  { x: 0,  y: 1,  angle: Math.PI / 2 },
+      left:  { x: -1, y: 0,  angle: Math.PI },
+      right: { x: 1,  y: 0,  angle: 0 },
+      none:  { x: 0,  y: 0,  angle: 0 }
+    };
+
+    const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left', none: 'none' };
+
+    // Game State
+    let grid = [];
+    let pelletsRemaining = 0;
+    let score = 0;
+    let highScore = Number(localStorage.getItem('pacman_cheat_highscore') || 0);
+    let lives = 3;
+    let level = 1;
+    let cheatMode = false;
+    let gameState = 'ready'; // 'ready', 'playing', 'paused', 'gameover', 'levelclear'
+    let frightenedTimer = 0; // seconds remaining from power pellet
+    let ghostCombo = 0;
+    let globalTime = 0;
+    let tileSize = 24;
+    let floatingTexts = [];
+    let lastTimestamp = 0;
+
+    // Pac-Man Entity
+    const pacman = {
+      col: 9,
+      row: 15,
+      x: 9,
+      y: 15,
+      dir: 'left',
+      nextDir: 'left',
+      speed: 5.2,
+      mouthPhase: 0,
+      angle: Math.PI
+    };
+
+    // Ghosts Entities
+    const GHOST_DEFS = [
+      { name: 'Blinky', color: '#ef4444', startCol: 9, startRow: 7,  dir: 'left',  scatterCol: 17, scatterRow: 1 },
+      { name: 'Pinky',  color: '#f472b6', startCol: 9, startRow: 9,  dir: 'up',    scatterCol: 1,  scatterRow: 1 },
+      { name: 'Inky',   color: '#22d3ee', startCol: 8, startRow: 9,  dir: 'right', scatterCol: 17, scatterRow: 19 },
+      { name: 'Clyde',  color: '#fb923c', startCol: 10, startRow: 9, dir: 'left',  scatterCol: 1,  scatterRow: 19 }
+    ];
+
+    let ghosts = [];
+
+    // Resize canvas cleanly to match container aspect ratio
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      tileSize = rect.width / COLS;
+    }
+
+    function buildMaze() {
+      grid = BASE_MAZE.map(row => row.split(''));
+      pelletsRemaining = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] === '.' || grid[r][c] === 'o') {
+            pelletsRemaining++;
+          }
+        }
+      }
+    }
+
+    function resetEntities() {
+      pacman.col = 9;
+      pacman.row = 15;
+      pacman.x = 9;
+      pacman.y = 15;
+      pacman.dir = 'left';
+      pacman.nextDir = 'left';
+      pacman.angle = Math.PI;
+      pacman.mouthPhase = 0;
+
+      ghosts = GHOST_DEFS.map((def, idx) => ({
+        ...def,
+        x: def.startCol,
+        y: def.startRow,
+        dir: def.dir,
+        mode: idx === 0 ? 'chase' : 'house', // 'house' | 'chase' | 'eaten'
+        houseTimer: idx === 0 ? 0 : idx * 1.4,
+        speedBase: Math.min(4.6, 3.2 + (level - 1) * 0.25)
+      }));
+
+      frightenedTimer = 0;
+      ghostCombo = 0;
+      floatingTexts = [];
+    }
+
+    function updateHUD() {
+      scoreDisplay.textContent = score.toLocaleString();
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('pacman_cheat_highscore', String(highScore));
+      }
+      highScoreDisplay.textContent = highScore.toLocaleString();
+      levelDisplay.textContent = level;
+
+      // Render Pac-Man life icons
+      livesDisplay.innerHTML = '';
+      for (let i = 0; i < lives; i++) {
+        const icon = document.createElement('span');
+        icon.style.cssText = 'display:inline-block;width:13px;height:13px;border-radius:50%;background:#facc15;clip-path:polygon(100% 20%, 50% 50%, 100% 80%, 100% 100%, 0 100%, 0 0, 100% 0);';
+        livesDisplay.appendChild(icon);
+      }
+
+      // Cheat mode bar state
+      cheatBar.classList.toggle('active', cheatMode);
+      cheatBadge.textContent = cheatMode ? 'ON' : 'OFF';
+      cheatBadge.className = cheatMode
+        ? 'text-[9px] px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950 font-bold'
+        : 'text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
+    }
+
+    function showOverlay(title, subHtml, btnText) {
+      overlayTitle.textContent = title;
+      overlaySub.innerHTML = subHtml;
+      overlayBtn.textContent = btnText;
+      overlay.classList.remove('hidden');
+    }
+
+    function hideOverlay() {
+      overlay.classList.add('hidden');
+    }
+
+    function isWall(c, r, allowDoor = false) {
+      // Horizontal tunnel wrapping
+      if (r === 9 && (c < 0 || c >= COLS)) return false;
+      if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
+      const ch = grid[r][c];
+      if (ch === '#') return true;
+      if (ch === '-' && !allowDoor) return true;
+      return false;
+    }
+
+    function addFloatingText(text, x, y, color = '#22d3ee') {
+      floatingTexts.push({ text, x, y, color, life: 1.0 });
+    }
+
+    function setDirection(dir) {
+      if (DIRS[dir]) {
+        pacman.nextDir = dir;
+      }
+    }
+
+    function startNewGame() {
+      score = 0;
+      lives = 3;
+      level = 1;
+      buildMaze();
+      resetEntities();
+      gameState = 'playing';
+      hideOverlay();
+      pauseBtn.textContent = 'PAUSE';
+      updateHUD();
+    }
+
+    function startNextLevel() {
+      level++;
+      buildMaze();
+      resetEntities();
+      gameState = 'playing';
+      hideOverlay();
+      updateHUD();
+    }
+
+    function isGhostEdible(ghost) {
+      if (ghost.mode === 'eaten') return false;
+      return cheatMode || frightenedTimer > 0;
+    }
+
+    // Update Pac-Man movement with corner-friendly tile snapping
+    function updatePacman(dt) {
+      const speed = pacman.speed * dt;
+      pacman.mouthPhase += dt * 12;
+
+      const centerCol = Math.round(pacman.x);
+      const centerRow = Math.round(pacman.y);
+      const distX = Math.abs(pacman.x - centerCol);
+      const distY = Math.abs(pacman.y - centerRow);
+      const nearCenter = distX < 0.22 && distY < 0.22;
+
+      // Attempt buffered turn
+      if (pacman.nextDir !== pacman.dir && pacman.nextDir !== 'none') {
+        const nd = DIRS[pacman.nextDir];
+        const reversing = pacman.nextDir === OPPOSITE[pacman.dir];
+        if (reversing) {
+          pacman.dir = pacman.nextDir;
+        } else if (nearCenter && !isWall(centerCol + nd.x, centerRow + nd.y, false)) {
+          pacman.x = centerCol;
+          pacman.y = centerRow;
+          pacman.dir = pacman.nextDir;
+        }
+      }
+
+      const d = DIRS[pacman.dir];
+      if (d.x !== 0 || d.y !== 0) {
+        pacman.angle = d.angle;
+        const nextX = pacman.x + d.x * speed;
+        const nextY = pacman.y + d.y * speed;
+        const targetCol = Math.round(nextX + d.x * 0.42);
+        const targetRow = Math.round(nextY + d.y * 0.42);
+
+        if (!isWall(targetCol, targetRow, false)) {
+          pacman.x = nextX;
+          pacman.y = nextY;
+        } else {
+          // Stop cleanly at tile center
+          if (d.x !== 0) pacman.x = Math.round(pacman.x);
+          if (d.y !== 0) pacman.y = Math.round(pacman.y);
+        }
+      }
+
+      // Tunnel wrap
+      if (pacman.x < -0.5) pacman.x = COLS - 0.5;
+      if (pacman.x > COLS - 0.5) pacman.x = -0.5;
+
+      // Eat pellets
+      const pr = Math.round(pacman.y);
+      const pc = Math.round(pacman.x);
+      if (pr >= 0 && pr < ROWS && pc >= 0 && pc < COLS) {
+        const cell = grid[pr][pc];
+        if (cell === '.') {
+          grid[pr][pc] = ' ';
+          score += 10;
+          pelletsRemaining--;
+          updateHUD();
+        } else if (cell === 'o') {
+          grid[pr][pc] = ' ';
+          score += 50;
+          pelletsRemaining--;
+          frightenedTimer = Math.max(4.5, 8 - (level - 1) * 0.5);
+          ghostCombo = 0;
+          addFloatingText('POWER!', pc, pr - 0.4, '#facc15');
+          updateHUD();
+        }
+      }
+
+      // Level complete check
+      if (pelletsRemaining <= 0 && gameState === 'playing') {
+        gameState = 'levelclear';
+        showOverlay(
+          `LEVEL ${level} CLEAR!`,
+          `Awesome run! Ready for Level ${level + 1}?`,
+          'NEXT LEVEL'
+        );
+      }
+    }
+
+    // Choose best direction for a ghost at tile intersections
+    function chooseGhostDirection(ghost, allowDoor) {
+      const col = Math.round(ghost.x);
+      const row = Math.round(ghost.y);
+      const candidates = ['up', 'left', 'down', 'right'].filter(dir => {
+        if (dir === OPPOSITE[ghost.dir]) return false;
+        const d = DIRS[dir];
+        return !isWall(col + d.x, row + d.y, allowDoor);
+      });
+
+      if (candidates.length === 0) {
+        return OPPOSITE[ghost.dir];
+      }
+
+      // Eaten eyes sprint back to ghost house entrance (9, 9)
+      if (ghost.mode === 'eaten') {
+        let best = candidates[0];
+        let bestDist = Infinity;
+        for (const dir of candidates) {
+          const d = DIRS[dir];
+          const tx = col + d.x;
+          const ty = row + d.y;
+          const dist = Math.hypot(tx - 9, ty - 9);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = dir;
+          }
+        }
+        return best;
+      }
+
+      // Frightened / Cheat Mode: try to flee randomly from Pac-Man
+      if (isGhostEdible(ghost)) {
+        if (Math.random() < 0.35) {
+          return candidates[Math.floor(Math.random() * candidates.length)];
+        }
+        let best = candidates[0];
+        let maxDist = -1;
+        for (const dir of candidates) {
+          const d = DIRS[dir];
+          const dist = Math.hypot(col + d.x - pacman.x, row + d.y - pacman.y);
+          if (dist > maxDist) {
+            maxDist = dist;
+            best = dir;
+          }
+        }
+        return best;
+      }
+
+      // Chase mode: target Pac-Man with slight personality offset
+      let targetX = pacman.x;
+      let targetY = pacman.y;
+      if (ghost.name === 'Pinky') {
+        const pd = DIRS[pacman.dir];
+        targetX += pd.x * 2;
+        targetY += pd.y * 2;
+      } else if (ghost.name === 'Clyde') {
+        const distToPac = Math.hypot(col - pacman.x, row - pacman.y);
+        if (distToPac < 5) {
+          targetX = ghost.scatterCol;
+          targetY = ghost.scatterRow;
+        }
+      }
+
+      let best = candidates[0];
+      let bestDist = Infinity;
+      for (const dir of candidates) {
+        const d = DIRS[dir];
+        const dist = Math.hypot(col + d.x - targetX, row + d.y - targetY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = dir;
+        }
+      }
+      return best;
+    }
+
+    function updateGhosts(dt) {
+      if (frightenedTimer > 0) {
+        frightenedTimer = Math.max(0, frightenedTimer - dt);
+        if (frightenedTimer === 0) ghostCombo = 0;
+      }
+
+      for (const ghost of ghosts) {
+        // Release from ghost house
+        if (ghost.mode === 'house') {
+          ghost.houseTimer -= dt;
+          if (ghost.houseTimer <= 0) {
+            ghost.x = 9;
+            ghost.y = 7;
+            ghost.dir = Math.random() < 0.5 ? 'left' : 'right';
+            ghost.mode = 'chase';
+          }
+          continue;
+        }
+
+        const allowDoor = ghost.mode === 'eaten';
+        const edible = isGhostEdible(ghost);
+        const speed = (ghost.mode === 'eaten'
+          ? 7.2
+          : edible
+            ? ghost.speedBase * 0.68
+            : ghost.speedBase) * dt;
+
+        const prevCol = Math.round(ghost.x);
+        const prevRow = Math.round(ghost.y);
+        const d = DIRS[ghost.dir];
+        ghost.x += d.x * speed;
+        ghost.y += d.y * speed;
+
+        // Tunnel wrap
+        if (ghost.x < -0.5) ghost.x = COLS - 0.5;
+        if (ghost.x > COLS - 0.5) ghost.x = -0.5;
+
+        const newCol = Math.round(ghost.x);
+        const newRow = Math.round(ghost.y);
+
+        // If reached a new tile center or hit a wall, pick next direction
+        if (
+          (newCol !== prevCol || newRow !== prevRow) ||
+          isWall(newCol + d.x, newRow + d.y, allowDoor)
+        ) {
+          const distCenter = Math.hypot(ghost.x - newCol, ghost.y - newRow);
+          if (distCenter < 0.25 || isWall(newCol + d.x, newRow + d.y, allowDoor)) {
+            ghost.x = newCol;
+            ghost.y = newRow;
+            ghost.dir = chooseGhostDirection(ghost, allowDoor);
+          }
+        }
+
+        // Respawn eaten ghost once eyes reach ghost house
+        if (ghost.mode === 'eaten' && Math.hypot(ghost.x - 9, ghost.y - 9) < 0.6) {
+          ghost.mode = 'house';
+          ghost.x = ghost.startCol;
+          ghost.y = ghost.startRow;
+          ghost.houseTimer = 0.8;
+          continue;
+        }
+
+        // Collision with Pac-Man
+        const dist = Math.hypot(ghost.x - pacman.x, ghost.y - pacman.y);
+        if (dist < 0.68) {
+          if (edible) {
+            // Eat ghost!
+            ghost.mode = 'eaten';
+            ghostCombo++;
+            const bonus = 200 * Math.pow(2, Math.min(ghostCombo - 1, 3));
+            score += bonus;
+            addFloatingText(`+${bonus}`, ghost.x, ghost.y - 0.3, '#67e8f9');
+            updateHUD();
+          } else if (ghost.mode === 'chase') {
+            // Lose a life
+            lives--;
+            updateHUD();
+            if (lives <= 0) {
+              gameState = 'gameover';
+              showOverlay(
+                'GAME OVER',
+                `Final Score: <span class="text-yellow-300 font-bold">${score.toLocaleString()}</span><br/>Tip: Flip <span class="text-cyan-300">Cheat Mode</span> ON to always eat ghosts!`,
+                'PLAY AGAIN'
+              );
+            } else {
+              resetEntities();
+              addFloatingText('OUCH!', pacman.x, pacman.y - 0.5, '#f87171');
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    // Drawing Helpers
+    function drawMaze() {
+      const ts = tileSize;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = grid[r][c];
+          const x = c * ts;
+          const y = r * ts;
+
+          if (ch === '#') {
+            // Neon blue wall block
+            ctx.fillStyle = '#0f2557';
+            ctx.fillRect(x + 1, y + 1, ts - 2, ts - 2);
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = Math.max(1.5, ts * 0.08);
+            ctx.strokeRect(x + 2, y + 2, ts - 4, ts - 4);
+          } else if (ch === '-') {
+            // Ghost house door
+            ctx.fillStyle = '#f472b6';
+            ctx.fillRect(x, y + ts * 0.42, ts, ts * 0.16);
+          } else if (ch === '.') {
+            // Glowing pellet
+            ctx.beginPath();
+            ctx.fillStyle = '#fde68a';
+            ctx.arc(x + ts / 2, y + ts / 2, Math.max(2, ts * 0.11), 0, Math.PI * 2);
+            ctx.fill();
+          } else if (ch === 'o') {
+            // Pulsing power pellet
+            const pulse = 0.8 + Math.sin(globalTime * 7) * 0.25;
+            ctx.beginPath();
+            ctx.fillStyle = '#fef08a';
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 10;
+            ctx.arc(x + ts / 2, y + ts / 2, ts * 0.24 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        }
+      }
+    }
+
+    function drawPacman() {
+      const ts = tileSize;
+      const cx = (pacman.x + 0.5) * ts;
+      const cy = (pacman.y + 0.5) * ts;
+      const radius = ts * 0.42;
+      const mouthOpen = 0.15 + Math.abs(Math.sin(pacman.mouthPhase)) * 0.55;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(pacman.angle);
+      ctx.beginPath();
+      ctx.fillStyle = '#facc15';
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 12;
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, radius, mouthOpen, Math.PI * 2 - mouthOpen);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGhost(ghost) {
+      const ts = tileSize;
+      const cx = (ghost.x + 0.5) * ts;
+      const cy = (ghost.y + 0.5) * ts;
+      const r = ts * 0.41;
+
+      const edible = isGhostEdible(ghost);
+      const flashing = !cheatMode && frightenedTimer > 0 && frightenedTimer < 2.2 && Math.floor(globalTime * 10) % 2 === 0;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      if (ghost.mode !== 'eaten') {
+        // Body
+        let bodyColor = ghost.color;
+        if (edible) {
+          bodyColor = flashing ? '#e2e8f0' : '#1d4ed8';
+        }
+        ctx.fillStyle = bodyColor;
+        ctx.shadowColor = edible ? '#38bdf8' : bodyColor;
+        ctx.shadowBlur = edible ? 10 : 6;
+
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.12, r, Math.PI, 0, false);
+        ctx.lineTo(r, r * 0.85);
+
+        // Wavy skirt
+        const wave = Math.sin(globalTime * 12) * r * 0.12;
+        ctx.lineTo(r * 0.55, r * 0.6 + wave);
+        ctx.lineTo(0, r * 0.85);
+        ctx.lineTo(-r * 0.55, r * 0.6 - wave);
+        ctx.lineTo(-r, r * 0.85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Distinct edible mouth / wavy line
+        if (edible) {
+          ctx.strokeStyle = flashing ? '#ef4444' : '#67e8f9';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.5, r * 0.35);
+          ctx.lineTo(-r * 0.25, r * 0.2);
+          ctx.lineTo(0, r * 0.35);
+          ctx.lineTo(r * 0.25, r * 0.2);
+          ctx.lineTo(r * 0.5, r * 0.35);
+          ctx.stroke();
+        }
+      }
+
+      // Eyes
+      const d = DIRS[ghost.dir];
+      const lookX = d.x * r * 0.15;
+      const lookY = d.y * r * 0.15;
+      const eyeOffsetX = r * 0.33;
+      const eyeY = -r * 0.12;
+
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.fillStyle = edible && !flashing ? '#67e8f9' : '#ffffff';
+        ctx.arc(side * eyeOffsetX, eyeY, r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!edible || ghost.mode === 'eaten') {
+          ctx.beginPath();
+          ctx.fillStyle = '#0f172a';
+          ctx.arc(side * eyeOffsetX + lookX, eyeY + lookY, r * 0.11, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawFloatingTexts(dt) {
+      const ts = tileSize;
+      ctx.save();
+      ctx.font = `bold ${Math.max(10, Math.floor(ts * 0.48))}px "Press Start 2P", monospace`;
+      ctx.textAlign = 'center';
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.life -= dt * 1.1;
+        ft.y -= dt * 1.2;
+        if (ft.life <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, (ft.x + 0.5) * ts, (ft.y + 0.5) * ts);
+      }
+      ctx.restore();
+    }
+
+    function render(dt) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.fillStyle = '#020308';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
+      drawMaze();
+      drawPacman();
+      for (const ghost of ghosts) drawGhost(ghost);
+      drawFloatingTexts(dt);
+
+      // Subtle glowing border indicator when Cheat Mode is active
+      if (cheatMode) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, rect.width - 4, rect.height - 4);
+        ctx.restore();
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+      globalTime += dt;
+
+      if (gameState === 'playing') {
+        updatePacman(dt);
+        updateGhosts(dt);
+      }
+
+      render(dt);
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Event Listeners
+    cheatCheckbox.addEventListener('change', (e) => {
+      cheatMode = e.target.checked;
+      updateHUD();
+      addFloatingText(
+        cheatMode ? 'CHEAT ON!' : 'CHEAT OFF',
+        pacman.x,
+        pacman.y - 0.5,
+        cheatMode ? '#22d3ee' : '#94a3b8'
+      );
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (gameState === 'playing') {
+        gameState = 'paused';
+        pauseBtn.textContent = 'RESUME';
+        showOverlay('PAUSED', 'Take a breather.', 'RESUME');
+      } else if (gameState === 'paused') {
+        gameState = 'playing';
+        pauseBtn.textContent = 'PAUSE';
+        hideOverlay();
+      }
+    });
+
+    restartBtn.addEventListener('click', startNewGame);
+
+    overlayBtn.addEventListener('click', () => {
+      if (gameState === 'paused') {
+        gameState = 'playing';
+        pauseBtn.textContent = 'PAUSE';
+        hideOverlay();
+      } else if (gameState === 'levelclear') {
+        startNextLevel();
+      } else {
+        startNewGame();
+      }
+    });
+
+    // Keyboard Controls
+    window.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+        e.preventDefault();
+      }
+      if (key === 'arrowup' || key === 'w') setDirection('up');
+      else if (key === 'arrowdown' || key === 's') setDirection('down');
+      else if (key === 'arrowleft' || key === 'a') setDirection('left');
+      else if (key === 'arrowright' || key === 'd') setDirection('right');
+      else if (key === 'c') {
+        cheatCheckbox.checked = !cheatCheckbox.checked;
+        cheatCheckbox.dispatchEvent(new Event('change'));
+      } else if (key === 'p') {
+        pauseBtn.click();
+      }
+    });
+
+    // On-screen D-pad controls
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      btn.addEventListener('click', () => setDirection(btn.dataset.dir));
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        setDirection(btn.dataset.dir);
+      }, { passive: false });
+    });
+
+    // Swipe controls on canvas
+    let touchStartX = 0;
+    let touchStartY = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        setDirection(dx > 0 ? 'right' : 'left');
+      } else {
+        setDirection(dy > 0 ? 'down' : 'up');
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Boot
+    window.onload = function () {
+      buildMaze();
+      resetEntities();
+      resizeCanvas();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
