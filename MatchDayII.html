@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Match Day II - ZX Spectrum Tribute</title>
+    <!-- Load Retro Pixel Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Authentic ZX Spectrum Color Palette */
+        :root {
+            --zx-black: #000000;
+            --zx-blue: #0000CD;
+            --zx-red: #CD0000;
+            --zx-magenta: #CD00CD;
+            --zx-green: #00CD00;
+            --zx-cyan: #00CDCD;
+            --zx-yellow: #CDCD00;
+            --zx-white: #CDCDCD;
+            /* Bright versions */
+            --zx-b-blue: #0000FF;
+            --zx-b-red: #FF0000;
+            --zx-b-magenta: #FF00FF;
+            --zx-b-green: #00FF00;
+            --zx-b-cyan: #00FFFF;
+            --zx-b-yellow: #FFFF00;
+            --zx-b-white: #FFFFFF;
+        }
+
+        body {
+            background-color: #111111;
+            color: var(--zx-b-white);
+            font-family: 'Press Start 2P', monospace;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Crisp pixel rendering for canvas */
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Retro CRT Scanline Effect overlay (subtle) */
+        .crt-overlay {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.12) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* Spectrum Flashing Text Animation (classic ATTR FLASH) */
+        @keyframes zx-flash {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+        .zx-flash {
+            animation: zx-flash 0.6s infinite;
+        }
+
+        @keyframes zx-bg-flash {
+            0%, 49% { background-color: var(--zx-b-yellow); color: var(--zx-black); }
+            50%, 100% { background-color: var(--zx-b-red); color: var(--zx-b-yellow); }
+        }
+        .zx-goal-banner {
+            animation: zx-bg-flash 0.25s infinite;
+        }
+
+        /* Kickometer striped gradient */
+        .kickometer-fill {
+            background: repeating-linear-gradient(
+                90deg,
+                var(--zx-b-cyan) 0px,
+                var(--zx-b-cyan) 6px,
+                var(--zx-black) 6px,
+                var(--zx-black) 8px
+            );
+            transition: width 0.03s linear;
+        }
+        .kickometer-fill.high-power {
+            background: repeating-linear-gradient(
+                90deg,
+                var(--zx-b-yellow) 0px,
+                var(--zx-b-yellow) 6px,
+                var(--zx-black) 6px,
+                var(--zx-black) 8px
+            );
+        }
+        .kickometer-fill.max-power {
+            background: repeating-linear-gradient(
+                90deg,
+                var(--zx-b-red) 0px,
+                var(--zx-b-red) 6px,
+                var(--zx-black) 6px,
+                var(--zx-black) 8px
+            );
+        }
+
+        .zx-btn {
+            border: 3px solid var(--zx-b-white);
+            box-shadow: 4px 4px 0px var(--zx-black);
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+        .zx-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px var(--zx-black);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+
+    <!-- Main ZX Spectrum TV Border Frame -->
+    <div id="zx-frame" class="w-full max-w-5xl bg-black border-4 sm:border-8 border-black shadow-2xl rounded-lg overflow-hidden relative">
+        
+        <!-- Top Retro HUD (Scoreboard & Timer) -->
+        <div class="bg-[#0000CD] border-b-4 border-black px-2 sm:px-4 py-2 flex items-center justify-between text-[10px] sm:text-xs md:text-sm">
+            <!-- Home Team -->
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-3 h-3 sm:w-4 sm:h-4 bg-[#00FFFF] border border-white"></span>
+                <span class="text-[#00FFFF]">HOME</span>
+                <span id="score-home" class="bg-black text-[#FFFF00] px-2 py-1 border border-white">0</span>
+            </div>
+
+            <!-- Match Timer -->
+            <div class="flex flex-col items-center">
+                <div id="match-timer" class="bg-black text-[#00FF00] px-2 sm:px-3 py-1 border-2 border-[#00FF00] tracking-wider">
+                    03:00
+                </div>
+                <span id="match-half" class="text-[8px] text-[#FFFF00] mt-0.5 hidden sm:block">MATCH DAY II</span>
+            </div>
+
+            <!-- Away Team & Sound Toggle -->
+            <div class="flex items-center gap-2">
+                <span id="score-away" class="bg-black text-[#FFFF00] px-2 py-1 border border-white">0</span>
+                <span class="text-[#FF0000]">AWAY</span>
+                <span class="inline-block w-3 h-3 sm:w-4 sm:h-4 bg-[#FF0000] border border-white"></span>
+                <button id="mute-btn" title="Toggle Sound" class="ml-1 bg-black hover:bg-gray-800 text-white border border-white px-2 py-1 text-[9px] sm:text-[10px]">
+                    SND:ON
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Viewport Container -->
+        <div class="relative w-full aspect-[16/10] bg-[#00CD00] overflow-hidden">
+            <!-- The Game Canvas -->
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Subtle CRT Scanlines -->
+            <div class="crt-overlay absolute inset-0"></div>
+
+            <!-- Title Screen Overlay -->
+            <div id="title-overlay" class="absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-4 z-20">
+                <!-- Spectrum Loading Stripes Accent -->
+                <div class="w-full max-w-md h-2 flex mb-4">
+                    <div class="flex-1 bg-[#FF0000]"></div>
+                    <div class="flex-1 bg-[#FFFF00]"></div>
+                    <div class="flex-1 bg-[#00FF00]"></div>
+                    <div class="flex-1 bg-[#00FFFF]"></div>
+                </div>
+
+                <h1 class="text-2xl sm:text-4xl md:text-5xl text-[#FFFF00] tracking-widest text-center drop-shadow-[4px_4px_0_#CD0000] mb-2">
+                    MATCH DAY II
+                </h1>
+                <p class="text-[9px] sm:text-xs text-[#00FFFF] mb-6 text-center">
+                    © 1987 OCEAN / JON RITMAN TRIBUTE
+                </p>
+
+                <!-- Mode Selection -->
+                <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-6 w-full max-w-md justify-center">
+                    <button id="mode-1p" class="zx-btn flex-1 py-3 px-3 text-[10px] sm:text-xs bg-[#00FFFF] text-black font-bold">
+                        1 PLAYER (VS CPU)
+                    </button>
+                    <button id="mode-2p" class="zx-btn flex-1 py-3 px-3 text-[10px] sm:text-xs bg-black text-white">
+                        2 PLAYERS
+                    </button>
+                </div>
+
+                <!-- Start Button -->
+                <button id="play-btn" class="zx-btn bg-[#00FF00] hover:bg-[#FFFF00] text-black px-8 py-4 text-sm sm:text-lg tracking-wider zx-flash">
+                    ► PLAY MATCH
+                </button>
+
+                <div class="mt-6 text-[8px] sm:text-[10px] text-[#CDCDCD] text-center leading-relaxed">
+                    P1: ARROWS/WASD + SPACE (KICK) + SHIFT (SWITCH)<br>
+                    P2: IJKL + ENTER (KICK) + / (SWITCH)
+                </div>
+            </div>
+
+            <!-- GOAL! Flashing Banner Overlay -->
+            <div id="goal-overlay" class="absolute inset-0 flex items-center justify-center pointer-events-none hidden z-10">
+                <div class="zx-goal-banner px-8 sm:px-12 py-4 sm:py-6 border-4 border-white shadow-2xl transform -rotate-2">
+                    <div id="goal-text" class="text-3xl sm:text-6xl tracking-widest">GOAL!</div>
+                    <div id="goal-scorer" class="text-[10px] sm:text-sm text-center mt-2">HOME SCORES</div>
+                </div>
+            </div>
+
+            <!-- Full Time Overlay -->
+            <div id="fulltime-overlay" class="absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-4 hidden z-20">
+                <h2 class="text-2xl sm:text-4xl text-[#FFFF00] mb-4">FULL TIME!</h2>
+                <div class="bg-[#0000CD] border-4 border-white px-6 py-4 mb-6 text-center">
+                    <div class="text-sm sm:text-xl text-white mb-2">FINAL SCORE</div>
+                    <div class="text-xl sm:text-3xl">
+                        <span class="text-[#00FFFF]">HOME <span id="ft-home">0</span></span>
+                        <span class="text-white mx-2">-</span>
+                        <span class="text-[#FF0000]"><span id="ft-away">0</span> AWAY</span>
+                    </div>
+                    <div id="ft-winner" class="text-xs sm:text-sm text-[#00FF00] mt-3">DRAW!</div>
+                </div>
+                <button id="rematch-btn" class="zx-btn bg-[#00FF00] hover:bg-[#FFFF00] text-black px-6 py-3 text-xs sm:text-sm">
+                    ► PLAY AGAIN
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom Retro HUD (Iconic KICKOMETER) -->
+        <div class="bg-black border-t-4 border-[#0000CD] px-2 sm:px-4 py-2 sm:py-3 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
+            
+            <!-- P1 Kickometer -->
+            <div class="w-full sm:flex-1 flex items-center gap-2">
+                <span class="text-[9px] sm:text-[10px] text-[#00FFFF] whitespace-nowrap">P1 KICK</span>
+                <div class="flex-1 h-4 sm:h-5 bg-[#1a1a1a] border-2 border-white p-0.5">
+                    <div id="kickometer-p1" class="kickometer-fill h-full" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Center Status Label -->
+            <div class="text-[9px] sm:text-[11px] text-[#FFFF00] tracking-widest hidden md:block px-2">
+                ★ KICKOMETER ★
+            </div>
+
+            <!-- P2 Kickometer -->
+            <div class="w-full sm:flex-1 flex items-center gap-2">
+                <div class="flex-1 h-4 sm:h-5 bg-[#1a1a1a] border-2 border-white p-0.5 flex justify-end">
+                    <div id="kickometer-p2" class="kickometer-fill h-full" style="width: 0%;"></div>
+                </div>
+                <span id="p2-hud-label" class="text-[9px] sm:text-[10px] text-[#FF0000] whitespace-nowrap">CPU</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subtle On-Screen Control Legend -->
+    <div class="w-full max-w-5xl mt-3 px-2 flex flex-wrap items-center justify-between gap-2 text-[8px] sm:text-[10px] text-[#CDCDCD]">
+        <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 bg-[#0000CD] text-[#00FFFF] border border-[#00FFFF]">P1</span>
+            <span>WASD / ARROWS • HOLD <span class="text-[#FFFF00]">SPACE</span> TO KICK • <span class="text-[#FFFF00]">SHIFT/Z</span> SWITCH</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 bg-[#CD0000] text-white border border-white">P2</span>
+            <span>IJKL • HOLD <span class="text-[#FFFF00]">ENTER</span> TO KICK • <span class="text-[#FFFF00]">/</span> SWITCH</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================
+         * ZX SPECTRUM 1-BIT BEEPER SOUND ENGINE (Web Audio API)
+         * ============================================================
+         */
+        class BeeperAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, duration, type = 'square', volume = 0.08, endFreq = null) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (endFreq !== null) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+                }
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+
+            // Soft kick thud
+            playKick(power = 0.5) {
+                const startF = 160 + power * 180;
+                this.playTone(startF, 0.09, 'square', 0.12, 45);
+            }
+
+            // Metal goalpost clank
+            playPost() {
+                this.playTone(620, 0.08, 'square', 0.12, 340);
+                setTimeout(() => this.playTone(440, 0.07, 'square', 0.08, 220), 40);
+            }
+
+            // Referee whistle
+            playWhistle(long = false) {
+                const dur = long ? 0.45 : 0.2;
+                this.playTone(2200, dur, 'square', 0.05, 2100);
+                setTimeout(() => this.playTone(2350, dur * 0.7, 'square', 0.04, 2150), 35);
+            }
+
+            // Classic retro GOAL! fanfare
+            playGoalFanfare() {
+                const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+                const times = [0, 0.1, 0.2, 0.3, 0.45, 0.55];
+                notes.forEach((n, i) => {
+                    setTimeout(() => {
+                        this.playTone(n, i === notes.length - 1 ? 0.35 : 0.1, 'square', 0.09);
+                    }, times[i] * 1000);
+                });
+            }
+        }
+
+        /**
+         * ============================================================
+         * GAME CONSTANTS & STATE
+         * ============================================================
+         */
+        const WORLD_W = 1000;
+        const WORLD_H = 600;
+        const PITCH_LEFT = 56;
+        const PITCH_RIGHT = WORLD_W - 56;
+        const PITCH_TOP = 38;
+        const PITCH_BOTTOM = WORLD_H - 38;
+        const GOAL_TOP = WORLD_H / 2 - 72;
+        const GOAL_BOTTOM = WORLD_H / 2 + 72;
+        const GOAL_DEPTH = 34;
+
+        const MATCH_DURATION = 180; // 3 minutes
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const audio = new BeeperAudio();
+
+        // UI Elements
+        const scoreHomeEl = document.getElementById('score-home');
+        const scoreAwayEl = document.getElementById('score-away');
+        const timerEl = document.getElementById('match-timer');
+        const kickP1El = document.getElementById('kickometer-p1');
+        const kickP2El = document.getElementById('kickometer-p2');
+        const p2HudLabel = document.getElementById('p2-hud-label');
+        const titleOverlay = document.getElementById('title-overlay');
+        const goalOverlay = document.getElementById('goal-overlay');
+        const goalText = document.getElementById('goal-text');
+        const goalScorer = document.getElementById('goal-scorer');
+        const fulltimeOverlay = document.getElementById('fulltime-overlay');
+        const ftHomeEl = document.getElementById('ft-home');
+        const ftAwayEl = document.getElementById('ft-away');
+        const ftWinnerEl = document.getElementById('ft-winner');
+        const mode1pBtn = document.getElementById('mode-1p');
+        const mode2pBtn = document.getElementById('mode-2p');
+        const playBtn = document.getElementById('play-btn');
+        const rematchBtn = document.getElementById('rematch-btn');
+        const muteBtn = document.getElementById('mute-btn');
+
+        let gameState = 'TITLE'; // 'TITLE', 'PLAYING', 'GOAL', 'FULLTIME'
+        let twoPlayerMode = false;
+        let scoreHome = 0;
+        let scoreAway = 0;
+        let timeLeft = MATCH_DURATION;
+        let goalPauseTimer = 0;
+        let animFrame = 0;
+        let lastTime = 0;
+
+        // Input state
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key) || e.code === 'Space') {
+                e.preventDefault();
+            }
+            if (!keys[e.code]) {
+                keys[e.code] = true;
+                handleKeyPress(e.code);
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+            handleKeyRelease(e.code);
+        });
+
+        // Entities
+        let players = [];
+        let ball = {
+            x: WORLD_W / 2,
+            y: WORLD_H / 2,
+            vx: 0,
+            vy: 0,
+            r: 7,
+            owner: null,
+            lastTouch: null,
+            spin: 0
+        };
+
+        /**
+         * Create a team of 4 outfield + 1 goalkeeper
+         */
+        function createPlayers() {
+            players = [
+                // HOME TEAM (Cyan / Blue) - Attacks RIGHT
+                { id: 0, team: 'HOME', role: 'GK', x: PITCH_LEFT + 22, y: WORLD_H / 2, vx: 0, vy: 0, fx: 1, fy: 0, baseX: PITCH_LEFT + 22, baseY: WORLD_H / 2, speed: 185, controlled: false, charging: false, power: 0, stride: 0, kickCooldown: 0 },
+                { id: 1, team: 'HOME', role: 'DEF', x: PITCH_LEFT + 170, y: WORLD_H / 2 - 90, vx: 0, vy: 0, fx: 1, fy: 0, baseX: PITCH_LEFT + 180, baseY: WORLD_H / 2 - 100, speed: 205, controlled: false, charging: false, power: 0, stride: 0, kickCooldown: 0 },
+                { id: 2, team: 'HOME', role: 'DEF', x: PITCH_LEFT + 170, y: WORLD_H / 2 + 90, vx: 0, vy: 0, fx: 1, fy: 0, baseX: PITCH_LEFT + 180, baseY: WORLD_H / 2 + 100, speed: 205, controlled: false, charging: false, power: 0, stride: 0, kickCooldown: 0 },
+                { id: 3, team: 'HOME', role: 'FWD', x: WORLD_W / 2 - 70, y: WORLD_H / 2, vx: 0, vy: 0, fx: 1, fy: 0, baseX: WORLD_W / 2 - 40, baseY: WORLD_H / 2, speed: 215, controlled: true, charging: false, power: 0, stride: 0, kickCooldown: 0 },
+
+                // AWAY TEAM (Red / Yellow) - Attacks LEFT
+                { id: 4, team: 'AWAY', role: 'GK', x: PITCH_RIGHT - 22, y: WORLD_H / 2, vx: 0, vy: 0, fx: -1, fy: 0, baseX: PITCH_RIGHT - 22, baseY: WORLD_H / 2, speed: 185, controlled: false, charging: false, power: 0, stride: 0, kickCooldown: 0 },
+                { id: 5, team: 'AWAY', role: 'DEF', x: PITCH_RIGHT - 170, y: WORLD_H / 2 - 90, vx: 0, vy: 0, fx: -1, fy: 0, baseX: PITCH_RIGHT - 180, baseY: WORLD_H / 2 - 100, speed: 205, controlled: false, charging: false, power: 0, stride: 0, kickCooldown: 0 },
+                { id: 6, team: 'AWAY', role: 'DEF', x: PITCH_RIGHT - 170, y: WORLD_H / 2 + 90, vx: 0, vy: 0, fx: -1, fy: 0, baseX: PITCH_RIGHT - 180, baseY: WORLD_H / 2 + 100, speed: 205, controlled: false, charging: false, power: 0, stride: 0, kickCooldown: 0 },
+                { id: 7, team: 'AWAY', role: 'FWD', x: WORLD_W / 2 + 70, y: WORLD_H / 2, vx: 0, vy: 0, fx: -1, fy: 0, baseX: WORLD_W / 2 + 40, baseY: WORLD_H / 2, speed: 215, controlled: twoPlayerMode, charging: false, power: 0, stride: 0, kickCooldown: 0 }
+            ];
+        }
+
+        function resetPositions(kickoffTeam = 'HOME') {
+            createPlayers();
+            ball.x = WORLD_W / 2;
+            ball.y = WORLD_H / 2;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.owner = null;
+            if (kickoffTeam === 'HOME') {
+                players[3].x = WORLD_W / 2 - 28;
+                players[7].x = WORLD_W / 2 + 80;
+            } else {
+                players[3].x = WORLD_W / 2 - 80;
+                players[7].x = WORLD_W / 2 + 28;
+            }
+            updateKickometerUI(kickP1El, 0);
+            updateKickometerUI(kickP2El, 0);
+        }
+
+        function startNewMatch() {
+            audio.init();
+            scoreHome = 0;
+            scoreAway = 0;
+            timeLeft = MATCH_DURATION;
+            scoreHomeEl.textContent = '0';
+            scoreAwayEl.textContent = '0';
+            p2HudLabel.textContent = twoPlayerMode ? 'P2 KICK' : 'CPU';
+            updateTimerUI();
+            resetPositions('HOME');
+            titleOverlay.classList.add('hidden');
+            fulltimeOverlay.classList.add('hidden');
+            goalOverlay.classList.add('hidden');
+            gameState = 'PLAYING';
+            audio.playWhistle(false);
+        }
+
+        function handleKeyPress(code) {
+            if (gameState !== 'PLAYING') return;
+
+            // Player 1 manual switch
+            if (code === 'ShiftLeft' || code === 'KeyZ') {
+                switchActivePlayer('HOME');
+            }
+            // Player 2 manual switch
+            if (twoPlayerMode && (code === 'Slash' || code === 'ShiftRight')) {
+                switchActivePlayer('AWAY');
+            }
+        }
+
+        function handleKeyRelease(code) {
+            if (gameState !== 'PLAYING') return;
+
+            // P1 Kick release
+            if (code === 'Space' || code === 'KeyX') {
+                const p1 = players.find(p => p.team === 'HOME' && p.controlled);
+                if (p1 && p1.charging) {
+                    executeKick(p1);
+                }
+            }
+            // P2 Kick release
+            if (twoPlayerMode && code === 'Enter') {
+                const p2 = players.find(p => p.team === 'AWAY' && p.controlled);
+                if (p2 && p2.charging) {
+                    executeKick(p2);
+                }
+            }
+        }
+
+        function switchActivePlayer(team) {
+            const outfield = players.filter(p => p.team === team && p.role !== 'GK');
+            const current = outfield.find(p => p.controlled);
+            // Sort by distance to ball
+            outfield.sort((a, b) => dist(a.x, a.y, ball.x, ball.y) - dist(b.x, b.y, ball.x, ball.y));
+            const target = outfield[0] === current && outfield[1] ? outfield[1] : outfield[0];
+            if (current) {
+                current.controlled = false;
+                current.charging = false;
+                current.power = 0;
+            }
+            if (target) {
+                target.controlled = true;
+            }
+        }
+
+        function executeKick(p) {
+            const pwr = Math.max(0.25, p.power);
+            p.charging = false;
+            p.power = 0;
+
+            const d = dist(p.x, p.y, ball.x, ball.y);
+            if (ball.owner === p || d < 32) {
+                const kickSpeed = 280 + pwr * 470;
+                const mag = Math.hypot(p.fx, p.fy) || 1;
+                ball.vx = (p.fx / mag) * kickSpeed + p.vx * 0.15;
+                ball.vy = (p.fy / mag) * kickSpeed + p.vy * 0.15;
+                ball.owner = null;
+                ball.lastTouch = p.team;
+                p.kickCooldown = 0.25;
+                audio.playKick(pwr);
+            }
+        }
+
+        function dist(x1, y1, x2, y2) {
+            return Math.hypot(x2 - x1, y2 - y1);
+        }
+
+        function updateKickometerUI(el, value) {
+            const pct = Math.min(100, Math.max(0, Math.round(value * 100)));
+            el.style.width = pct + '%';
+            el.classList.remove('high-power', 'max-power');
+            if (pct > 78) el.classList.add('max-power');
+            else if (pct > 45) el.classList.add('high-power');
+        }
+
+        function updateTimerUI() {
+            const secs = Math.max(0, Math.ceil(timeLeft));
+            const m = Math.floor(secs / 60);
+            const s = secs % 60;
+            timerEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        /**
+         * ============================================================
+         * MAIN UPDATE LOOP
+         * ============================================================
+         */
+        function update(dt) {
+            animFrame += dt * 10;
+
+            if (gameState === 'GOAL') {
+                goalPauseTimer -= dt;
+                if (goalPauseTimer <= 0) {
+                    goalOverlay.classList.add('hidden');
+                    const concededBy = ball.x > WORLD_W / 2 ? 'AWAY' : 'HOME';
+                    resetPositions(concededBy);
+                    gameState = 'PLAYING';
+                    audio.playWhistle(false);
+                }
+                return;
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            // Update match clock
+            timeLeft -= dt;
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                updateTimerUI();
+                gameState = 'FULLTIME';
+                audio.playWhistle(true);
+                ftHomeEl.textContent = scoreHome;
+                ftAwayEl.textContent = scoreAway;
+                if (scoreHome > scoreAway) {
+                    ftWinnerEl.textContent = 'HOME WINS!';
+                    ftWinnerEl.style.color = '#00FFFF';
+                } else if (scoreAway > scoreHome) {
+                    ftWinnerEl.textContent = twoPlayerMode ? 'AWAY WINS!' : 'CPU WINS!';
+                    ftWinnerEl.style.color = '#FF0000';
+                } else {
+                    ftWinnerEl.textContent = 'DRAW!';
+                    ftWinnerEl.style.color = '#FFFF00';
+                }
+                fulltimeOverlay.classList.remove('hidden');
+                return;
+            }
+            updateTimerUI();
+
+            // Auto-switch closest teammate when defending
+            autoSwitchClosest('HOME');
+            if (twoPlayerMode) autoSwitchClosest('AWAY');
+
+            // Update Players
+            let p1Power = 0;
+            let p2Power = 0;
+
+            for (const p of players) {
+                if (p.kickCooldown > 0) p.kickCooldown -= dt;
+
+                if (p.controlled) {
+                    handleHumanControl(p, dt);
+                    if (p.team === 'HOME') p1Power = p.power;
+                    if (p.team === 'AWAY') p2Power = p.power;
+                } else if (p.role === 'GK') {
+                    handleGoalkeeperAI(p, dt);
+                } else {
+                    handleOutfieldAI(p, dt);
+                    if (!twoPlayerMode && p.team === 'AWAY' && p.power > p2Power) {
+                        p2Power = p.power;
+                    }
+                }
+
+                // Integrate position
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+
+                // Keep players inside pitch bounds
+                p.x = Math.max(PITCH_LEFT + 10, Math.min(PITCH_RIGHT - 10, p.x));
+                p.y = Math.max(PITCH_TOP + 12, Math.min(PITCH_BOTTOM - 12, p.y));
+
+                // Stride animation
+                if (Math.hypot(p.vx, p.vy) > 15) {
+                    p.stride += dt * 14;
+                } else {
+                    p.stride = 0;
+                }
+
+                // Dribble pickup / tackle
+                const d = dist(p.x, p.y, ball.x, ball.y);
+                if (p.kickCooldown <= 0 && d < 20) {
+                    if (ball.owner === null) {
+                        ball.owner = p;
+                        ball.lastTouch = p.team;
+                    } else if (ball.owner !== p && ball.owner.team !== p.team && ball.owner.kickCooldown <= 0) {
+                        // Simple tackle steal
+                        if (Math.random() < 0.08) {
+                            ball.owner.kickCooldown = 0.4;
+                            ball.owner = p;
+                            ball.lastTouch = p.team;
+                            audio.playKick(0.2);
+                        }
+                    }
+                }
+            }
+
+            // Soft separation between players so they don't overlap completely
+            for (let i = 0; i < players.length; i++) {
+                for (let j = i + 1; j < players.length; j++) {
+                    const a = players[i];
+                    const b = players[j];
+                    const dx = b.x - a.x;
+                    const dy = b.y - a.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d > 0 && d < 24) {
+                        const push = (24 - d) * 0.5;
+                        const nx = dx / d;
+                        const ny = dy / d;
+                        a.x -= nx * push;
+                        a.y -= ny * push;
+                        b.x += nx * push;
+                        b.y += ny * push;
+                    }
+                }
+            }
+
+            updateKickometerUI(kickP1El, p1Power);
+            updateKickometerUI(kickP2El, p2Power);
+
+            // Update Ball Physics
+            updateBall(dt);
+        }
+
+        function autoSwitchClosest(team) {
+            const teamPlayers = players.filter(p => p.team === team && p.role !== 'GK');
+            const current = teamPlayers.find(p => p.controlled);
+            if (ball.owner && ball.owner.team === team && ball.owner.role !== 'GK') {
+                if (current) current.controlled = false;
+                ball.owner.controlled = true;
+                return;
+            }
+            if (!current) {
+                teamPlayers[0].controlled = true;
+                return;
+            }
+            // If another teammate is significantly closer to ball, switch
+            const currDist = dist(current.x, current.y, ball.x, ball.y);
+            for (const p of teamPlayers) {
+                if (p === current) continue;
+                const d = dist(p.x, p.y, ball.x, ball.y);
+                if (d < currDist - 75 && !current.charging) {
+                    current.controlled = false;
+                    p.controlled = true;
+                    break;
+                }
+            }
+        }
+
+        function handleHumanControl(p, dt) {
+            let ix = 0, iy = 0;
+            let kickHeld = false;
+
+            if (p.team === 'HOME') {
+                if (keys['ArrowLeft'] || keys['KeyA']) ix -= 1;
+                if (keys['ArrowRight'] || keys['KeyD']) ix += 1;
+                if (keys['ArrowUp'] || keys['KeyW']) iy -= 1;
+                if (keys['ArrowDown'] || keys['KeyS']) iy += 1;
+                kickHeld = keys['Space'] || keys['KeyX'];
+            } else {
+                if (keys['KeyJ']) ix -= 1;
+                if (keys['KeyL']) ix += 1;
+                if (keys['KeyI']) iy -= 1;
+                if (keys['KeyK']) iy += 1;
+                kickHeld = keys['Enter'];
+            }
+
+            if (ix !== 0 || iy !== 0) {
+                const mag = Math.hypot(ix, iy);
+                ix /= mag;
+                iy /= mag;
+                p.fx = ix;
+                p.fy = iy;
+                const speedMod = ball.owner === p ? 0.92 : 1.0;
+                p.vx = ix * p.speed * speedMod;
+                p.vy = iy * p.speed * speedMod;
+            } else {
+                p.vx *= 0.72;
+                p.vy *= 0.72;
+            }
+
+            // Kickometer charging
+            if (kickHeld) {
+                p.charging = true;
+                p.power = Math.min(1, p.power + dt * 1.45);
+            } else if (p.charging) {
+                executeKick(p);
+            }
+        }
+
+        function handleGoalkeeperAI(gk, dt) {
+            const targetX = gk.team === 'HOME' ? PITCH_LEFT + 22 : PITCH_RIGHT - 22;
+            const targetY = Math.max(GOAL_TOP + 16, Math.min(GOAL_BOTTOM - 16, ball.y));
+
+            const dx = targetX - gk.x;
+            const dy = targetY - gk.y;
+            gk.vx = Math.max(-gk.speed, Math.min(gk.speed, dx * 6));
+            gk.vy = Math.max(-gk.speed, Math.min(gk.speed, dy * 6));
+            gk.fx = gk.team === 'HOME' ? 1 : -1;
+            gk.fy = 0;
+
+            // If GK has ball, clear it forward quickly
+            if (ball.owner === gk) {
+                gk.kickCooldown = 0.3;
+                ball.owner = null;
+                const dir = gk.team === 'HOME' ? 1 : -1;
+                ball.vx = dir * 560;
+                ball.vy = (Math.random() - 0.5) * 180;
+                audio.playKick(0.75);
+            }
+        }
+
+        function handleOutfieldAI(p, dt) {
+            const attackingRight = p.team === 'HOME';
+            const goalX = attackingRight ? PITCH_RIGHT : PITCH_LEFT;
+            const goalY = WORLD_H / 2;
+
+            const teamHasBall = ball.owner && ball.owner.team === p.team;
+            const dBall = dist(p.x, p.y, ball.x, ball.y);
+
+            // Closest AI teammate chases the ball
+            const teammates = players.filter(t => t.team === p.team && t.role !== 'GK' && !t.controlled);
+            const isChaser = teammates.every(t => dist(t.x, t.y, ball.x, ball.y) >= dBall - 2);
+
+            let tx = p.baseX;
+            let ty = p.baseY;
+
+            if (ball.owner === p) {
+                // Dribble toward opponent goal
+                tx = goalX;
+                ty = goalY + Math.sin(animFrame * 0.4 + p.id) * 45;
+                const distToGoal = dist(p.x, p.y, goalX, goalY);
+                // Shoot when in range!
+                if (distToGoal < 240 && Math.random() < 0.04) {
+                    p.fx = (goalX - p.x) / distToGoal;
+                    p.fy = (goalY + (Math.random() - 0.5) * 70 - p.y) / distToGoal;
+                    p.power = 0.72 + Math.random() * 0.25;
+                    executeKick(p);
+                }
+            } else if (!teamHasBall && isChaser) {
+                tx = ball.x;
+                ty = ball.y;
+            } else {
+                // Shift formation with ball
+                const shiftX = (ball.x - WORLD_W / 2) * 0.35;
+                tx = Math.max(PITCH_LEFT + 70, Math.min(PITCH_RIGHT - 70, p.baseX + shiftX));
+                ty = Math.max(PITCH_TOP + 40, Math.min(PITCH_BOTTOM - 40, p.baseY + (ball.y - WORLD_H / 2) * 0.25));
+            }
+
+            const dx = tx - p.x;
+            const dy = ty - p.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 6) {
+                p.fx = dx / d;
+                p.fy = dy / d;
+                const spd = ball.owner === p ? p.speed * 0.85 : p.speed * 0.82;
+                p.vx = p.fx * spd;
+                p.vy = p.fy * spd;
+            } else {
+                p.vx = 0;
+                p.vy = 0;
+            }
+        }
+
+        function updateBall(dt) {
+            if (ball.owner) {
+                const p = ball.owner;
+                const mag = Math.hypot(p.fx, p.fy) || 1;
+                ball.x = p.x + (p.fx / mag) * 14;
+                ball.y = p.y + (p.fy / mag) * 14;
+                ball.vx = p.vx;
+                ball.vy = p.vy;
+                return;
+            }
+
+            ball.x += ball.vx * dt;
+            ball.y += ball.vy * dt;
+
+            // Grass friction
+            const friction = Math.pow(0.28, dt);
+            ball.vx *= friction;
+            ball.vy *= friction;
+            if (Math.abs(ball.vx) < 4) ball.vx = 0;
+            if (Math.abs(ball.vy) < 4) ball.vy = 0;
+
+            ball.spin += Math.hypot(ball.vx, ball.vy) * dt * 0.08;
+
+            // Top / Bottom touchline bounce
+            if (ball.y - ball.r < PITCH_TOP) {
+                ball.y = PITCH_TOP + ball.r;
+                ball.vy = -ball.vy * 0.72;
+                audio.playKick(0.15);
+            } else if (ball.y + ball.r > PITCH_BOTTOM) {
+                ball.y = PITCH_BOTTOM - ball.r;
+                ball.vy = -ball.vy * 0.72;
+                audio.playKick(0.15);
+            }
+
+            // Left Goal & Line
+            const inGoalY = ball.y > GOAL_TOP + 2 && ball.y < GOAL_BOTTOM - 2;
+            if (ball.x - ball.r < PITCH_LEFT) {
+                if (inGoalY) {
+                    if (ball.x < PITCH_LEFT - 12) {
+                        scoreGoal('AWAY');
+                    }
+                } else {
+                    // Check goalpost clank
+                    if (Math.abs(ball.y - GOAL_TOP) < 12 || Math.abs(ball.y - GOAL_BOTTOM) < 12) {
+                        audio.playPost();
+                    }
+                    ball.x = PITCH_LEFT + ball.r;
+                    ball.vx = -ball.vx * 0.75;
+                }
+            }
+
+            // Right Goal & Line
+            if (ball.x + ball.r > PITCH_RIGHT) {
+                if (inGoalY) {
+                    if (ball.x > PITCH_RIGHT + 12) {
+                        scoreGoal('HOME');
+                    }
+                } else {
+                    if (Math.abs(ball.y - GOAL_TOP) < 12 || Math.abs(ball.y - GOAL_BOTTOM) < 12) {
+                        audio.playPost();
+                    }
+                    ball.x = PITCH_RIGHT - ball.r;
+                    ball.vx = -ball.vx * 0.75;
+                }
+            }
+        }
+
+        function scoreGoal(scoringTeam) {
+            if (scoringTeam === 'HOME') {
+                scoreHome++;
+                scoreHomeEl.textContent = scoreHome;
+                goalScorer.textContent = 'HOME SCORES!';
+            } else {
+                scoreAway++;
+                scoreAwayEl.textContent = scoreAway;
+                goalScorer.textContent = twoPlayerMode ? 'AWAY SCORES!' : 'CPU SCORES!';
+            }
+            goalText.textContent = 'GOAL!';
+            goalOverlay.classList.remove('hidden');
+            gameState = 'GOAL';
+            goalPauseTimer = 2.4;
+            audio.playGoalFanfare();
+        }
+
+        /**
+         * ============================================================
+         * RENDERING (ZX Spectrum Aesthetic)
+         * ============================================================
+         */
+        function drawPitch() {
+            // Outer grass border
+            ctx.fillStyle = '#009A00';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+            // Alternating classic green mowed stripes
+            const stripes = 10;
+            const sw = (PITCH_RIGHT - PITCH_LEFT) / stripes;
+            for (let i = 0; i < stripes; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#00CD00' : '#00B800';
+                ctx.fillRect(PITCH_LEFT + i * sw, PITCH_TOP, sw + 1, PITCH_BOTTOM - PITCH_TOP);
+            }
+
+            // Crisp White Pitch Markings
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 4;
+
+            // Touchlines
+            ctx.strokeRect(PITCH_LEFT, PITCH_TOP, PITCH_RIGHT - PITCH_LEFT, PITCH_BOTTOM - PITCH_TOP);
+
+            // Halfway line
+            ctx.beginPath();
+            ctx.moveTo(WORLD_W / 2, PITCH_TOP);
+            ctx.lineTo(WORLD_W / 2, PITCH_BOTTOM);
+            ctx.stroke();
+
+            // Center circle
+            ctx.beginPath();
+            ctx.arc(WORLD_W / 2, WORLD_H / 2, 74, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(WORLD_W / 2 - 4, WORLD_H / 2 - 4, 8, 8);
+
+            // Penalty Boxes
+            const boxW = 130;
+            const boxH = 290;
+            ctx.strokeRect(PITCH_LEFT, WORLD_H / 2 - boxH / 2, boxW, boxH);
+            ctx.strokeRect(PITCH_RIGHT - boxW, WORLD_H / 2 - boxH / 2, boxW, boxH);
+
+            // 6-yard Boxes
+            const sixW = 46;
+            const sixH = 170;
+            ctx.strokeRect(PITCH_LEFT, WORLD_H / 2 - sixH / 2, sixW, sixH);
+            ctx.strokeRect(PITCH_RIGHT - sixW, WORLD_H / 2 - sixH / 2, sixW, sixH);
+
+            // Goals (with pixel net pattern)
+            drawGoalNet(PITCH_LEFT - GOAL_DEPTH, GOAL_TOP, GOAL_DEPTH, GOAL_BOTTOM - GOAL_TOP);
+            drawGoalNet(PITCH_RIGHT, GOAL_TOP, GOAL_DEPTH, GOAL_BOTTOM - GOAL_TOP);
+        }
+
+        function drawGoalNet(x, y, w, h) {
+            ctx.fillStyle = '#111111';
+            ctx.fillRect(x, y, w, h);
+
+            ctx.strokeStyle = '#CDCDCD';
+            ctx.lineWidth = 1;
+            for (let gx = x; gx <= x + w; gx += 6) {
+                ctx.beginPath();
+                ctx.moveTo(gx, y);
+                ctx.lineTo(gx, y + h);
+                ctx.stroke();
+            }
+            for (let gy = y; gy <= y + h; gy += 6) {
+                ctx.beginPath();
+                ctx.moveTo(x, gy);
+                ctx.lineTo(x + w, gy);
+                ctx.stroke();
+            }
+            // Bright white goalposts
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(x, y, w, h);
+        }
+
+        function drawPlayer(p) {
+            const x = Math.round(p.x);
+            const y = Math.round(p.y);
+            const legOffset = Math.sin(p.stride) * 4;
+
+            // Ground shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(x - 10, y + 8, 20, 6);
+
+            // Active player indicator arrow above head
+            if (p.controlled) {
+                ctx.fillStyle = p.team === 'HOME' ? '#FFFF00' : '#00FFFF';
+                ctx.beginPath();
+                ctx.moveTo(x, y - 22);
+                ctx.lineTo(x - 6, y - 31);
+                ctx.lineTo(x + 6, y - 31);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Colors
+            const shirt = p.role === 'GK'
+                ? '#00FF00'
+                : (p.team === 'HOME' ? '#00FFFF' : '#FF0000');
+            const shorts = p.team === 'HOME' ? '#0000CD' : '#FFFF00';
+
+            // Boots / Legs
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x - 7, y + 5 + legOffset, 5, 6);
+            ctx.fillRect(x + 2, y + 5 - legOffset, 5, 6);
+
+            // Shorts
+            ctx.fillStyle = shorts;
+            ctx.fillRect(x - 8, y - 1, 16, 7);
+
+            // Shirt (pixel torso)
+            ctx.fillStyle = shirt;
+            ctx.fillRect(x - 9, y - 12, 18, 12);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x - 9, y - 12, 18, 12);
+
+            // Head
+            ctx.fillStyle = '#FFCC99';
+            ctx.fillRect(x - 5, y - 20, 10, 8);
+            // Hair
+            ctx.fillStyle = p.team === 'HOME' ? '#000000' : '#4B2E16';
+            ctx.fillRect(x - 5, y - 21, 10, 3);
+        }
+
+        function drawBall() {
+            const x = Math.round(ball.x);
+            const y = Math.round(ball.y);
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(x - 5, y + 4, 10, 4);
+
+            // Classic white/black pixel football
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(x, y, ball.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Rotating pixel spot
+            const sx = x + Math.cos(ball.spin) * 2.5;
+            const sy = y + Math.sin(ball.spin) * 2.5;
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        }
+
+        function render() {
+            // Scale logical 1000x600 world to canvas internal resolution
+            ctx.save();
+            ctx.scale(canvas.width / WORLD_W, canvas.height / WORLD_H);
+
+            drawPitch();
+
+            // Depth-sort players and ball by Y
+            const renderList = [
+                ...players.map(p => ({ y: p.y, draw: () => drawPlayer(p) })),
+                { y: ball.y + 1, draw: drawBall }
+            ];
+            renderList.sort((a, b) => a.y - b.y);
+            for (const item of renderList) item.draw();
+
+            ctx.restore();
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.max(320, Math.floor(rect.width));
+            canvas.height = Math.max(200, Math.floor(rect.height));
+        }
+
+        function loop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(loop);
+        }
+
+        /**
+         * ============================================================
+         * UI EVENT LISTENERS
+         * ============================================================
+         */
+        mode1pBtn.addEventListener('click', () => {
+            twoPlayerMode = false;
+            mode1pBtn.className = 'zx-btn flex-1 py-3 px-3 text-[10px] sm:text-xs bg-[#00FFFF] text-black font-bold';
+            mode2pBtn.className = 'zx-btn flex-1 py-3 px-3 text-[10px] sm:text-xs bg-black text-white';
+            audio.init();
+            audio.playKick(0.3);
+        });
+
+        mode2pBtn.addEventListener('click', () => {
+            twoPlayerMode = true;
+            mode2pBtn.className = 'zx-btn flex-1 py-3 px-3 text-[10px] sm:text-xs bg-[#FF0000] text-white font-bold';
+            mode1pBtn.className = 'zx-btn flex-1 py-3 px-3 text-[10px] sm:text-xs bg-black text-white';
+            audio.init();
+            audio.playKick(0.3);
+        });
+
+        playBtn.addEventListener('click', startNewMatch);
+        rematchBtn.addEventListener('click', startNewMatch);
+
+        muteBtn.addEventListener('click', () => {
+            audio.init();
+            const isMuted = audio.toggleMute();
+            muteBtn.textContent = isMuted ? 'SND:OFF' : 'SND:ON';
+            muteBtn.style.color = isMuted ? '#FF0000' : '#FFFFFF';
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            resizeCanvas();
+            createPlayers();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
