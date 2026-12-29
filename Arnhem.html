@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Arnhem: The Market Garden Operation (CPC 464 Tribute)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Authentic Amstrad CPC 464 Palette */
+        :root {
+            --cpc-bg: #000080;       /* Classic CPC Deep Blue */
+            --cpc-blue: #0000FF;     /* Bright Blue */
+            --cpc-yellow: #FFFF00;   /* Bright Yellow */
+            --cpc-cyan: #00FFFF;     /* Bright Cyan */
+            --cpc-green: #00AA00;    /* Grass Green */
+            --cpc-dgreen: #005500;   /* Woods Green */
+            --cpc-red: #FF0000;      /* Bright Red */
+            --cpc-white: #FFFFFF;    /* Bright White */
+            --cpc-black: #000000;    /* Black */
+            --cpc-gray: #808080;     /* Urban Gray */
+            --cpc-road: #C0C080;     /* Highway Tan */
+        }
+
+        body {
+            background-color: #0b0b18;
+            color: var(--cpc-yellow);
+            font-family: 'Press Start 2P', monospace;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Subtle CRT Monitor Scanlines */
+        .crt-overlay {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.16) 50%
+            );
+            background-size: 100% 3px;
+            pointer-events: none;
+        }
+
+        .cpc-border {
+            border: 3px solid var(--cpc-cyan);
+            box-shadow: 0 0 0 3px var(--cpc-bg);
+        }
+
+        .cpc-btn {
+            border: 2px solid var(--cpc-yellow);
+            background-color: var(--cpc-bg);
+            color: var(--cpc-yellow);
+            transition: background-color 0.08s, color 0.08s;
+            cursor: pointer;
+        }
+        .cpc-btn:hover:not(:disabled) {
+            background-color: var(--cpc-yellow);
+            color: var(--cpc-bg);
+        }
+        .cpc-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .cpc-btn-cyan {
+            border-color: var(--cpc-cyan);
+            color: var(--cpc-cyan);
+        }
+        .cpc-btn-cyan:hover:not(:disabled) {
+            background-color: var(--cpc-cyan);
+            color: var(--cpc-bg);
+        }
+
+        .cpc-btn-red {
+            border-color: var(--cpc-red);
+            color: var(--cpc-red);
+        }
+        .cpc-btn-red:hover:not(:disabled) {
+            background-color: var(--cpc-red);
+            color: var(--cpc-white);
+        }
+
+        .log-font {
+            font-family: 'VT323', monospace;
+            font-size: 17px;
+            line-height: 1.2;
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Custom retro scrollbar for combat log */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--cpc-black);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--cpc-cyan);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-3">
+
+    <!-- Main Amstrad CPC Monitor Frame -->
+    <div class="w-full max-w-[1220px] bg-[#000080] cpc-border rounded overflow-hidden relative flex flex-col">
+        <!-- CRT Overlay -->
+        <div class="crt-overlay absolute inset-0 z-30"></div>
+
+        <!-- TOP STATUS BAR -->
+        <header class="bg-black border-b-2 border-[#00FFFF] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[9px] sm:text-[11px] z-10">
+            <div class="flex items-center gap-3">
+                <span class="text-[#00FFFF]">ARNHEM 1944</span>
+                <span id="hud-scenario" class="text-[#FFFF00] hidden md:inline">[THE BRIDGE TOO FAR]</span>
+            </div>
+
+            <div class="flex items-center gap-3 sm:gap-5">
+                <div>TURN: <span id="hud-turn" class="text-[#00FFFF]">1</span>/<span id="hud-max-turns" class="text-[#00FFFF]">15</span></div>
+                <div>SIDE: <span id="hud-side" class="px-2 py-0.5 bg-[#FFFF00] text-black">ALLIES</span></div>
+                <div class="hidden sm:block">OBJ: <span id="hud-obj" class="text-[#00FF00]">0/2</span></div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="mute-btn" class="cpc-btn cpc-btn-cyan px-2 py-1 text-[8px] sm:text-[9px]">SND:ON</button>
+                <button id="menu-btn" class="cpc-btn px-2 py-1 text-[8px] sm:text-[9px]">MENU</button>
+            </div>
+        </header>
+
+        <!-- MAIN WORKSPACE: MAP + RIGHT COMMAND PANEL -->
+        <div class="flex flex-col lg:flex-row flex-1 bg-[#000080] relative z-10">
+            
+            <!-- LEFT: TACTICAL MAP CANVAS -->
+            <div class="flex-1 p-2 flex flex-col items-center justify-center bg-black relative min-h-[340px] sm:min-h-[460px]">
+                <div class="w-full aspect-[16/12] max-w-[780px] relative border-2 border-[#00FFFF]">
+                    <canvas id="mapCanvas"></canvas>
+                </div>
+
+                <!-- Bottom Mini Legend & Keyboard Hints -->
+                <div class="w-full max-w-[780px] mt-2 flex flex-wrap items-center justify-between gap-2 text-[8px] text-[#00FFFF]">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 bg-[#00AA00] border border-white"></i>CLEAR</span>
+                        <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 bg-[#005500] border border-white"></i>WOODS(+2)</span>
+                        <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 bg-[#808080] border border-white"></i>TOWN(+3)</span>
+                        <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 bg-[#0000FF] border border-white"></i>RIVER</span>
+                        <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 bg-[#C0C080] border border-white"></i>ROAD/BRIDGE</span>
+                    </div>
+                    <div class="text-[#FFFF00]">ARROWS:CURSOR • ENTER:SELECT • E:END TURN</div>
+                </div>
+            </div>
+
+            <!-- RIGHT: COMMAND & INSPECTOR PANEL -->
+            <aside class="w-full lg:w-[320px] xl:w-[340px] bg-[#000080] border-t-2 lg:border-t-0 lg:border-l-2 border-[#00FFFF] p-3 flex flex-col gap-3 text-[9px] sm:text-[10px]">
+                
+                <!-- SELECTED UNIT INSPECTOR -->
+                <div class="border-2 border-[#FFFF00] bg-black/60 p-2.5">
+                    <div class="text-[#00FFFF] border-b border-[#00FFFF] pb-1 mb-2 flex justify-between">
+                        <span>UNIT INSPECTOR</span>
+                        <span id="insp-faction" class="text-[#FFFF00]">--</span>
+                    </div>
+                    <div id="insp-name" class="text-[#FFFF00] text-[10px] sm:text-[11px] mb-2">SELECT A UNIT</div>
+                    <div class="grid grid-cols-2 gap-y-1.5 gap-x-2 text-[9px]">
+                        <div class="text-[#00FFFF]">TYPE: <span id="insp-type" class="text-white">-</span></div>
+                        <div class="text-[#00FFFF]">STR: <span id="insp-str" class="text-white">-</span></div>
+                        <div class="text-[#00FFFF]">MOR: <span id="insp-mor" class="text-white">-</span></div>
+                        <div class="text-[#00FFFF]">MP: <span id="insp-mp" class="text-white">-</span></div>
+                        <div class="col-span-2 text-[#00FFFF]">STATUS: <span id="insp-status" class="text-[#00FF00]">-</span></div>
+                    </div>
+                </div>
+
+                <!-- TERRAIN INFO -->
+                <div class="border-2 border-[#00FFFF] bg-black/60 p-2 flex items-center justify-between text-[9px]">
+                    <span class="text-[#00FFFF]">TERRAIN: <span id="insp-terrain" class="text-white">CLEAR</span></span>
+                    <span class="text-[#FFFF00]">DEF:<span id="insp-def">+0</span></span>
+                </div>
+
+                <!-- UNIT ORDERS -->
+                <div class="border-2 border-[#FFFF00] bg-black/60 p-2.5 flex flex-col gap-2">
+                    <div class="text-[#FFFF00] text-center border-b border-[#FFFF00]/50 pb-1">ORDERS</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-dig" class="cpc-btn py-2 px-1 text-[8px] sm:text-[9px]" disabled>DIG IN (D)</button>
+                        <button id="btn-wait" class="cpc-btn cpc-btn-cyan py-2 px-1 text-[8px] sm:text-[9px]" disabled>WAIT (W)</button>
+                    </div>
+                    <button id="btn-end-turn" class="cpc-btn cpc-btn-red py-2.5 px-2 text-[9px] sm:text-[10px] w-full mt-1">
+                        END TURN (E)
+                    </button>
+                </div>
+
+                <!-- COMBAT LOG -->
+                <div class="border-2 border-[#00FFFF] bg-black p-2 flex-1 flex flex-col min-h-[150px] max-h-[210px]">
+                    <div class="text-[#00FFFF] text-[9px] border-b border-[#00FFFF]/50 pb-1 mb-1">
+                        SITREP / COMBAT LOG
+                    </div>
+                    <div id="combat-log" class="log-font text-[#00FF00] overflow-y-auto flex-1 pr-1 space-y-1">
+                        <div>&gt; AMSTRAD CPC 464 READY.</div>
+                        <div>&gt; SELECT SCENARIO TO BEGIN.</div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- START / SCENARIO SELECTION OVERLAY -->
+        <div id="title-overlay" class="absolute inset-0 bg-[#000080]/95 z-20 flex flex-col items-center justify-center p-4">
+            <div class="w-full max-w-2xl border-4 border-[#FFFF00] bg-black p-5 sm:p-7 text-center">
+                <div class="text-[9px] sm:text-[11px] text-[#00FFFF] mb-2">
+                    AMSTRAD CPC 464 • MODE 1 • CCS (1985)
+                </div>
+                <h1 class="text-2xl sm:text-4xl text-[#FFFF00] tracking-wider mb-1">ARNHEM</h1>
+                <div class="text-[10px] sm:text-xs text-[#FF0000] mb-6">
+                    THE MARKET GARDEN OPERATION
+                </div>
+
+                <!-- Scenario Selector -->
+                <div class="text-[9px] sm:text-[10px] text-[#00FFFF] mb-2">1. SELECT SCENARIO</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-5">
+                    <button data-scenario="0" class="scenario-btn cpc-btn py-2.5 px-2 text-[8px] sm:text-[9px] bg-[#FFFF00] text-[#000080]">
+                        BRIDGE TOO FAR<br><span class="text-[7px]">(15 TURNS)</span>
+                    </button>
+                    <button data-scenario="1" class="scenario-btn cpc-btn py-2.5 px-2 text-[8px] sm:text-[9px]">
+                        TO EINDHOVEN<br><span class="text-[7px]">(7 TURNS)</span>
+                    </button>
+                    <button data-scenario="2" class="scenario-btn cpc-btn py-2.5 px-2 text-[8px] sm:text-[9px]">
+                        FULL CAMPAIGN<br><span class="text-[7px]">(26 TURNS)</span>
+                    </button>
+                </div>
+
+                <!-- Mode Selector -->
+                <div class="text-[9px] sm:text-[10px] text-[#00FFFF] mb-2">2. SELECT MODE</div>
+                <div class="flex justify-center gap-3 mb-6">
+                    <button id="mode-1p" class="cpc-btn py-2 px-4 text-[9px] sm:text-[10px] bg-[#00FFFF] text-[#000080] border-[#00FFFF]">
+                        1 PLAYER (VS CPU)
+                    </button>
+                    <button id="mode-2p" class="cpc-btn cpc-btn-cyan py-2 px-4 text-[9px] sm:text-[10px]">
+                        2 PLAYERS (HOTSEAT)
+                    </button>
+                </div>
+
+                <button id="start-btn" class="cpc-btn bg-[#00AA00] border-[#FFFFFF] text-[#FFFFFF] hover:bg-[#FFFF00] hover:text-black px-8 py-3 text-xs sm:text-sm">
+                    ► COMMENCE OPERATION
+                </button>
+            </div>
+        </div>
+
+        <!-- VICTORY / GAME OVER OVERLAY -->
+        <div id="gameover-overlay" class="absolute inset-0 bg-[#000080]/95 z-20 flex flex-col items-center justify-center p-4 hidden">
+            <div class="w-full max-w-lg border-4 border-[#00FFFF] bg-black p-6 text-center">
+                <div class="text-xs text-[#00FFFF] mb-2">OPERATION CONCLUDED</div>
+                <h2 id="go-title" class="text-xl sm:text-3xl text-[#FFFF00] mb-4">ALLIED VICTORY!</h2>
+                <p id="go-desc" class="log-font text-xl text-white mb-6">
+                    Allied forces secured the vital Rhine crossings.
+                </p>
+                <button id="go-restart" class="cpc-btn py-3 px-6 text-xs">
+                    ► RETURN TO MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================
+         * AMSTRAD CPC 464 AY-3-8912 AUDIO SYNTH
+         * ============================================================
+         */
+        class CPCAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            toggle() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+            beep(freq, dur, vol = 0.07, type = 'square', endFreq = null) {
+                if (this.muted || !this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t);
+                if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+                g.gain.setValueAtTime(vol, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + dur);
+            }
+            click() { this.beep(880, 0.04, 0.06); }
+            move() { this.beep(320, 0.06, 0.07, 'square', 460); }
+            dig() { this.beep(220, 0.12, 0.07, 'square', 150); }
+            combat() {
+                this.beep(140, 0.18, 0.12, 'sawtooth', 40);
+                setTimeout(() => this.beep(90, 0.14, 0.1, 'square', 30), 60);
+            }
+            turn() {
+                this.beep(440, 0.08, 0.06);
+                setTimeout(() => this.beep(660, 0.12, 0.06), 90);
+            }
+            victory() {
+                [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.beep(f, 0.18, 0.08), i * 110));
+            }
+        }
+
+        /**
+         * ============================================================
+         * CONSTANTS, TERRAIN & SCENARIO DEFINITIONS
+         * ============================================================
+         */
+        const COLS = 16;
+        const ROWS = 12;
+
+        const TERRAIN = {
+            CLEAR:  { id: 'CLEAR',  name: 'CLEAR',  color: '#00AA00', cost: 1, def: 0 },
+            WOODS:  { id: 'WOODS',  name: 'WOODS',  color: '#005500', cost: 2, def: 2 },
+            TOWN:   { id: 'TOWN',   name: 'TOWN',   color: '#808080', cost: 2, def: 3 },
+            RIVER:  { id: 'RIVER',  name: 'RIVER',  color: '#0000FF', cost: 99, def: 0 },
+            ROAD:   { id: 'ROAD',   name: 'ROAD',   color: '#C0C080', cost: 0.5, def: 0 },
+            BRIDGE: { id: 'BRIDGE', name: 'BRIDGE', color: '#FFFF00', cost: 1, def: 1 }
+        };
+
+        const SCENARIOS = [
+            {
+                id: 0,
+                name: 'THE BRIDGE TOO FAR',
+                maxTurns: 15,
+                objectives: [
+                    { x: 9, y: 2, label: 'ARNHEM BRIDGE' },
+                    { x: 9, y: 6, label: 'NIJMEGEN BRIDGE' }
+                ],
+                units: [
+                    // ALLIES (British 1st Airborne + XXX Corps)
+                    { name: '1ST PARA BN', side: 'ALLIES', type: 'PARA', x: 9, y: 2, str: 10, maxStr: 10, mor: 90, mp: 4, maxMp: 4 },
+                    { name: '2ND PARA BN', side: 'ALLIES', type: 'PARA', x: 8, y: 2, str: 9, maxStr: 10, mor: 90, mp: 4, maxMp: 4 },
+                    { name: '3RD PARA BN', side: 'ALLIES', type: 'PARA', x: 7, y: 3, str: 8, maxStr: 10, mor: 85, mp: 4, maxMp: 4 },
+                    { name: '1ST AIRB HQ', side: 'ALLIES', type: 'HQ',   x: 7, y: 1, str: 5, maxStr: 5, mor: 95, mp: 3, maxMp: 3 },
+                    { name: 'GUARDS ARM',  side: 'ALLIES', type: 'ARM',  x: 9, y: 8, str: 12, maxStr: 12, mor: 85, mp: 5, maxMp: 5 },
+                    { name: '82ND AIRB',   side: 'ALLIES', type: 'PARA', x: 8, y: 7, str: 9, maxStr: 10, mor: 85, mp: 4, maxMp: 4 },
+                    { name: 'RA ARTILLERY',side: 'ALLIES', type: 'ART',  x: 9, y: 10, str: 7, maxStr: 8, mor: 80, mp: 3, maxMp: 3 },
+                    // AXIS (II SS Panzer Corps)
+                    { name: '9TH SS PANZER', side: 'AXIS', type: 'ARM', x: 12, y: 1, str: 12, maxStr: 12, mor: 85, mp: 5, maxMp: 5 },
+                    { name: '10TH SS PZG',   side: 'AXIS', type: 'INF', x: 11, y: 3, str: 10, maxStr: 10, mor: 80, mp: 4, maxMp: 4 },
+                    { name: 'KG SPINDLER',   side: 'AXIS', type: 'INF', x: 5, y: 1, str: 9, maxStr: 10, mor: 75, mp: 4, maxMp: 4 },
+                    { name: 'SS FLAK BTY',   side: 'AXIS', type: 'ART', x: 12, y: 4, str: 7, maxStr: 8, mor: 75, mp: 3, maxMp: 3 },
+                    { name: '406TH INF',     side: 'AXIS', type: 'INF', x: 11, y: 6, str: 8, maxStr: 10, mor: 70, mp: 4, maxMp: 4 },
+                    { name: 'II SS HQ',      side: 'AXIS', type: 'HQ',  x: 13, y: 2, str: 5, maxStr: 5, mor: 90, mp: 3, maxMp: 3 }
+                ]
+            },
+            {
+                id: 1,
+                name: 'ADVANCE TO EINDHOVEN',
+                maxTurns: 7,
+                objectives: [
+                    { x: 9, y: 6, label: 'NIJMEGEN BRIDGE' },
+                    { x: 9, y: 9, label: 'EINDHOVEN' }
+                ],
+                units: [
+                    // ALLIES
+                    { name: 'GUARDS ARM',  side: 'ALLIES', type: 'ARM', x: 9, y: 11, str: 13, maxStr: 13, mor: 90, mp: 5, maxMp: 5 },
+                    { name: 'IRISH GUARDS',side: 'ALLIES', type: 'ARM', x: 8, y: 10, str: 11, maxStr: 12, mor: 85, mp: 5, maxMp: 5 },
+                    { name: '101ST AIRB',  side: 'ALLIES', type: 'PARA', x: 9, y: 8, str: 10, maxStr: 10, mor: 90, mp: 4, maxMp: 4 },
+                    { name: 'RA ARTILLERY',side: 'ALLIES', type: 'ART', x: 10, y: 11, str: 8, maxStr: 8, mor: 80, mp: 3, maxMp: 3 },
+                    // AXIS
+                    { name: '59TH INF',    side: 'AXIS', type: 'INF', x: 9, y: 6, str: 9, maxStr: 10, mor: 70, mp: 4, maxMp: 4 },
+                    { name: 'KG WALTHER',  side: 'AXIS', type: 'ARM', x: 10, y: 7, str: 9, maxStr: 10, mor: 75, mp: 4, maxMp: 4 },
+                    { name: 'FALLSCHIRM',  side: 'AXIS', type: 'PARA', x: 7, y: 8, str: 8, maxStr: 10, mor: 80, mp: 4, maxMp: 4 }
+                ]
+            },
+            {
+                id: 2,
+                name: 'FULL MARKET GARDEN',
+                maxTurns: 26,
+                objectives: [
+                    { x: 9, y: 2, label: 'ARNHEM BRIDGE' },
+                    { x: 9, y: 6, label: 'NIJMEGEN BRIDGE' },
+                    { x: 9, y: 9, label: 'EINDHOVEN' }
+                ],
+                units: [
+                    // ALLIES
+                    { name: '1ST PARA BN', side: 'ALLIES', type: 'PARA', x: 9, y: 2, str: 10, maxStr: 10, mor: 90, mp: 4, maxMp: 4 },
+                    { name: '2ND PARA BN', side: 'ALLIES', type: 'PARA', x: 8, y: 1, str: 10, maxStr: 10, mor: 90, mp: 4, maxMp: 4 },
+                    { name: '82ND AIRB',   side: 'ALLIES', type: 'PARA', x: 8, y: 6, str: 10, maxStr: 10, mor: 85, mp: 4, maxMp: 4 },
+                    { name: '101ST AIRB',  side: 'ALLIES', type: 'PARA', x: 8, y: 9, str: 10, maxStr: 10, mor: 85, mp: 4, maxMp: 4 },
+                    { name: 'GUARDS ARM',  side: 'ALLIES', type: 'ARM',  x: 9, y: 11, str: 13, maxStr: 13, mor: 90, mp: 5, maxMp: 5 },
+                    { name: '43RD WESSEX', side: 'ALLIES', type: 'INF',  x: 7, y: 11, str: 10, maxStr: 10, mor: 80, mp: 4, maxMp: 4 },
+                    { name: 'XXX CORPS ART',side: 'ALLIES', type: 'ART', x: 10, y: 11, str: 8, maxStr: 8, mor: 80, mp: 3, maxMp: 3 },
+                    // AXIS
+                    { name: '9TH SS PANZER', side: 'AXIS', type: 'ARM', x: 12, y: 1, str: 12, maxStr: 12, mor: 85, mp: 5, maxMp: 5 },
+                    { name: '10TH SS PZG',   side: 'AXIS', type: 'ARM', x: 11, y: 4, str: 11, maxStr: 12, mor: 80, mp: 5, maxMp: 5 },
+                    { name: 'KG SPINDLER',   side: 'AXIS', type: 'INF', x: 5, y: 2, str: 9, maxStr: 10, mor: 75, mp: 4, maxMp: 4 },
+                    { name: '59TH INF',      side: 'AXIS', type: 'INF', x: 11, y: 8, str: 9, maxStr: 10, mor: 70, mp: 4, maxMp: 4 },
+                    { name: 'KG WALTHER',    side: 'AXIS', type: 'INF', x: 6, y: 8, str: 8, maxStr: 10, mor: 75, mp: 4, maxMp: 4 },
+                    { name: 'SS FLAK BTY',   side: 'AXIS', type: 'ART', x: 12, y: 3, str: 7, maxStr: 8, mor: 75, mp: 3, maxMp: 3 },
+                    { name: 'MODEL HQ',      side: 'AXIS', type: 'HQ',  x: 13, y: 1, str: 5, maxStr: 5, mor: 90, mp: 3, maxMp: 3 }
+                ]
+            }
+        ];
+
+        /**
+         * Build the 16x12 Market Garden Map Grid
+         */
+        function buildMap() {
+            const grid = [];
+            for (let y = 0; y < ROWS; y++) {
+                const row = [];
+                for (let x = 0; x < COLS; x++) {
+                    row.push(TERRAIN.CLEAR);
+                }
+                grid.push(row);
+            }
+
+            // Woods scattered along the corridor
+            const woods = [
+                [2,0],[3,0],[4,0],[1,1],[2,1],[3,1],[11,0],[12,0],[13,0],
+                [1,4],[2,4],[3,4],[13,4],[14,4],[1,7],[2,7],[12,7],[13,7],
+                [3,9],[4,9],[12,9],[13,9],[2,10],[3,10],[14,10],[14,11],[1,11]
+            ];
+            for (const [x,y] of woods) grid[y][x] = TERRAIN.WOODS;
+
+            // Towns / Urban areas (Arnhem, Nijmegen, Grave, Eindhoven)
+            const towns = [
+                [8,1],[9,1],[10,1],       // Arnhem
+                [8,5],[9,5],[10,5],       // Nijmegen north
+                [8,7],[9,7],              // Grave
+                [8,9],[9,9],[10,9],       // Eindhoven
+                [5,2],[13,2],[4,6],[12,6]
+            ];
+            for (const [x,y] of towns) grid[y][x] = TERRAIN.TOWN;
+
+            // Lower Rhine River (Row 2)
+            for (let x = 0; x < COLS; x++) grid[2][x] = TERRAIN.RIVER;
+            // Waal / Maas River (Row 6)
+            for (let x = 0; x < COLS; x++) grid[6][x] = TERRAIN.RIVER;
+
+            // Hell's Highway (North-South Road at Col 9)
+            for (let y = 0; y < ROWS; y++) {
+                if (grid[y][9] === TERRAIN.RIVER) grid[y][9] = TERRAIN.BRIDGE;
+                else grid[y][9] = TERRAIN.ROAD;
+            }
+            // Secondary road branch
+            for (let x = 4; x <= 13; x++) {
+                if (grid[4][x] === TERRAIN.CLEAR) grid[4][x] = TERRAIN.ROAD;
+            }
+            grid[2][5] = TERRAIN.BRIDGE; // Secondary crossing
+
+            return grid;
+        }
+
+        /**
+         * ============================================================
+         * GAME STATE
+         * ============================================================
+         */
+        const audio = new CPCAudio();
+        const canvas = document.getElementById('mapCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let mapGrid = buildMap();
+        let selectedScenarioIdx = 0;
+        let currentScenario = SCENARIOS[0];
+        let twoPlayerMode = false;
+
+        let turn = 1;
+        let activeSide = 'ALLIES';
+        let units = [];
+        let selectedUnit = null;
+        let cursor = { x: 9, y: 2 };
+        let reachableTiles = new Map(); // "x,y" -> cost
+        let attackableTiles = new Set(); // "x,y"
+        let gameOver = false;
+
+        // UI Elements
+        const hudScenario = document.getElementById('hud-scenario');
+        const hudTurn = document.getElementById('hud-turn');
+        const hudMaxTurns = document.getElementById('hud-max-turns');
+        const hudSide = document.getElementById('hud-side');
+        const hudObj = document.getElementById('hud-obj');
+
+        const inspFaction = document.getElementById('insp-faction');
+        const inspName = document.getElementById('insp-name');
+        const inspType = document.getElementById('insp-type');
+        const inspStr = document.getElementById('insp-str');
+        const inspMor = document.getElementById('insp-mor');
+        const inspMp = document.getElementById('insp-mp');
+        const inspStatus = document.getElementById('insp-status');
+        const inspTerrain = document.getElementById('insp-terrain');
+        const inspDef = document.getElementById('insp-def');
+
+        const btnDig = document.getElementById('btn-dig');
+        const btnWait = document.getElementById('btn-wait');
+        const btnEndTurn = document.getElementById('btn-end-turn');
+        const logEl = document.getElementById('combat-log');
+
+        const titleOverlay = document.getElementById('title-overlay');
+        const goOverlay = document.getElementById('gameover-overlay');
+        const goTitle = document.getElementById('go-title');
+        const goDesc = document.getElementById('go-desc');
+
+        function addLog(msg, color = '#00FF00') {
+            const div = document.createElement('div');
+            div.style.color = color;
+            div.textContent = '> ' + msg;
+            logEl.appendChild(div);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function startGame() {
+            audio.init();
+            audio.turn();
+            currentScenario = SCENARIOS[selectedScenarioIdx];
+            mapGrid = buildMap();
+            turn = 1;
+            activeSide = 'ALLIES';
+            gameOver = false;
+            units = currentScenario.units.map((u, idx) => ({
+                ...u,
+                id: idx,
+                dugIn: false,
+                acted: false
+            }));
+            selectedUnit = null;
+            reachableTiles.clear();
+            attackableTiles.clear();
+
+            hudScenario.textContent = `[${currentScenario.name}]`;
+            hudMaxTurns.textContent = currentScenario.maxTurns;
+            logEl.innerHTML = '';
+            addLog(`OP: ${currentScenario.name}`, '#FFFF00');
+            addLog(`ALLIES TO MOVE FIRST.`, '#00FFFF');
+
+            titleOverlay.classList.add('hidden');
+            goOverlay.classList.add('hidden');
+            updateHUD();
+            updateInspector();
+            render();
+        }
+
+        function getUnitAt(x, y) {
+            return units.find(u => u.x === x && u.y === y && u.str > 0) || null;
+        }
+
+        function computeMovesAndAttacks(unit) {
+            reachableTiles.clear();
+            attackableTiles.clear();
+            if (!unit || unit.side !== activeSide) return;
+
+            // BFS for reachable movement tiles
+            if (unit.mp > 0 && !unit.dugIn) {
+                const queue = [{ x: unit.x, y: unit.y, cost: 0 }];
+                const visited = new Map();
+                visited.set(`${unit.x},${unit.y}`, 0);
+
+                while (queue.length > 0) {
+                    const curr = queue.shift();
+                    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+                    for (const [dx, dy] of dirs) {
+                        const nx = curr.x + dx;
+                        const ny = curr.y + dy;
+                        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+                        const t = mapGrid[ny][nx];
+                        if (t.cost >= 99) continue; // Impassable river
+                        const occ = getUnitAt(nx, ny);
+                        if (occ && occ.side !== unit.side) continue;
+
+                        const newCost = curr.cost + t.cost;
+                        const key = `${nx},${ny}`;
+                        if (newCost <= unit.mp && (!visited.has(key) || newCost < visited.get(key))) {
+                            visited.set(key, newCost);
+                            if (!occ) reachableTiles.set(key, newCost);
+                            queue.push({ x: nx, y: ny, cost: newCost });
+                        }
+                    }
+                }
+            }
+
+            // Compute attackable enemies
+            if (!unit.acted) {
+                const range = unit.type === 'ART' ? 3 : 1;
+                for (const enemy of units) {
+                    if (enemy.side === unit.side || enemy.str <= 0) continue;
+                    const dist = Math.abs(enemy.x - unit.x) + Math.abs(enemy.y - unit.y);
+                    if (dist <= range) {
+                        attackableTiles.add(`${enemy.x},${enemy.y}`);
+                    }
+                }
+            }
+        }
+
+        function resolveCombat(attacker, defender) {
+            const terrain = mapGrid[defender.y][defender.x];
+            const typeMod = { ARM: 1.3, PARA: 1.2, INF: 1.0, ART: 1.15, HQ: 0.7 };
+            const atkPower = attacker.str * (typeMod[attacker.type] || 1) * (attacker.mor / 85) * (0.75 + Math.random() * 0.5);
+            const defBonus = terrain.def + (defender.dugIn ? 2 : 0);
+            const defPower = (defender.str * (typeMod[defender.type] || 1) + defBonus) * (defender.mor / 85) * (0.75 + Math.random() * 0.5);
+
+            const isArtillery = attacker.type === 'ART' && (Math.abs(attacker.x - defender.x) + Math.abs(attacker.y - defender.y) > 1);
+            const defLoss = Math.max(1, Math.round((atkPower / Math.max(2, defPower)) * (isArtillery ? 2.2 : 3.2)));
+            const atkLoss = isArtillery ? 0 : Math.max(0, Math.round((defPower / Math.max(2, atkPower)) * 2.1));
+
+            defender.str = Math.max(0, defender.str - defLoss);
+            attacker.str = Math.max(0, attacker.str - atkLoss);
+            attacker.acted = true;
+            attacker.mp = 0;
+
+            audio.combat();
+            const verb = isArtillery ? 'BOMBARDS' : 'ASSAULTS';
+            addLog(`${attacker.name} ${verb} ${defender.name}!`, '#FFFF00');
+            addLog(`LOSSES: DEF -${defLoss}, ATK -${atkLoss}`, '#FF5555');
+
+            if (defender.str <= 0) {
+                addLog(`${defender.name} DESTROYED!`, '#FF0000');
+            }
+            if (attacker.str <= 0) {
+                addLog(`${attacker.name} DESTROYED!`, '#FF0000');
+                selectedUnit = null;
+            }
+
+            checkVictory(false);
+        }
+
+        function countObjectivesHeld(side) {
+            let count = 0;
+            for (const obj of currentScenario.objectives) {
+                const u = getUnitAt(obj.x, obj.y);
+                if (u && u.side === side) count++;
+            }
+            return count;
+        }
+
+        function checkVictory(endOfGame) {
+            const alliesAlive = units.some(u => u.side === 'ALLIES' && u.str > 0);
+            const axisAlive = units.some(u => u.side === 'AXIS' && u.str > 0);
+
+            if (!axisAlive) {
+                triggerGameOver('ALLIED VICTORY!', 'All Axis forces in the sector were eliminated.');
+                return true;
+            }
+            if (!alliesAlive) {
+                triggerGameOver('AXIS VICTORY!', 'Allied airborne and armored forces were destroyed.');
+                return true;
+            }
+            if (endOfGame) {
+                const held = countObjectivesHeld('ALLIES');
+                if (held >= currentScenario.objectives.length) {
+                    triggerGameOver('ALLIED VICTORY!', `Market Garden succeeded! All ${held} objectives held.`);
+                } else if (held > 0) {
+                    triggerGameOver('CONTESTED DRAW', `Allies held ${held}/${currentScenario.objectives.length} key crossings.`);
+                } else {
+                    triggerGameOver('AXIS VICTORY!', 'The Allies fell a bridge too far.');
+                }
+                return true;
+            }
+            return false;
+        }
+
+        function triggerGameOver(title, desc) {
+            gameOver = true;
+            goTitle.textContent = title;
+            goDesc.textContent = desc;
+            goOverlay.classList.remove('hidden');
+            audio.victory();
+        }
+
+        function endTurn() {
+            if (gameOver) return;
+            selectedUnit = null;
+            reachableTiles.clear();
+            attackableTiles.clear();
+
+            if (activeSide === 'ALLIES') {
+                activeSide = 'AXIS';
+                addLog(`--- AXIS TURN ${turn} ---`, '#FF5555');
+            } else {
+                activeSide = 'ALLIES';
+                turn++;
+                if (turn > currentScenario.maxTurns) {
+                    checkVictory(true);
+                    return;
+                }
+                addLog(`--- ALLIES TURN ${turn} ---`, '#00FFFF');
+            }
+
+            // Refresh movement & acted flags for active side
+            for (const u of units) {
+                if (u.side === activeSide && u.str > 0) {
+                    u.mp = u.maxMp;
+                    u.acted = false;
+                }
+            }
+
+            audio.turn();
+            updateHUD();
+            updateInspector();
+            render();
+
+            if (!twoPlayerMode && activeSide === 'AXIS' && !gameOver) {
+                setTimeout(runAxisAI, 450);
+            }
+        }
+
+        /**
+         * Tactical CPU AI for Axis Side
+         */
+        function runAxisAI() {
+            if (gameOver || activeSide !== 'AXIS') return;
+            const axisUnits = units.filter(u => u.side === 'AXIS' && u.str > 0);
+            const allies = units.filter(u => u.side === 'ALLIES' && u.str > 0);
+
+            for (const u of axisUnits) {
+                if (allies.length === 0) break;
+                // Find closest Allied unit
+                let target = allies[0];
+                let minD = Math.abs(target.x - u.x) + Math.abs(target.y - u.y);
+                for (const a of allies) {
+                    const d = Math.abs(a.x - u.x) + Math.abs(a.y - u.y);
+                    if (d < minD) { minD = d; target = a; }
+                }
+
+                // Move closer if not in attack range
+                computeMovesAndAttacks(u);
+                if (!attackableTiles.has(`${target.x},${target.y}`) && reachableTiles.size > 0) {
+                    let bestKey = null;
+                    let bestDist = minD;
+                    for (const key of reachableTiles.keys()) {
+                        const [kx, ky] = key.split(',').map(Number);
+                        const d = Math.abs(target.x - kx) + Math.abs(target.y - ky);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            bestKey = key;
+                        }
+                    }
+                    if (bestKey) {
+                        const [nx, ny] = bestKey.split(',').map(Number);
+                        u.x = nx;
+                        u.y = ny;
+                        u.mp = 0;
+                    }
+                }
+
+                // Re-check attacks after moving
+                computeMovesAndAttacks(u);
+                for (const key of attackableTiles) {
+                    const [tx, ty] = key.split(',').map(Number);
+                    const enemy = getUnitAt(tx, ty);
+                    if (enemy) {
+                        resolveCombat(u, enemy);
+                        break;
+                    }
+                }
+            }
+
+            if (!gameOver) {
+                setTimeout(endTurn, 400);
+            }
+        }
+
+        function handleTileClick(tx, ty) {
+            if (gameOver) return;
+            if (!twoPlayerMode && activeSide === 'AXIS') return;
+
+            cursor.x = tx;
+            cursor.y = ty;
+            const key = `${tx},${ty}`;
+            const clickedUnit = getUnitAt(tx, ty);
+
+            if (selectedUnit && attackableTiles.has(key) && clickedUnit && clickedUnit.side !== activeSide) {
+                resolveCombat(selectedUnit, clickedUnit);
+                computeMovesAndAttacks(selectedUnit);
+                updateHUD();
+                updateInspector();
+                render();
+                return;
+            }
+
+            if (selectedUnit && reachableTiles.has(key) && !clickedUnit) {
+                const cost = reachableTiles.get(key);
+                selectedUnit.x = tx;
+                selectedUnit.y = ty;
+                selectedUnit.mp = Math.max(0, selectedUnit.mp - cost);
+                audio.move();
+                computeMovesAndAttacks(selectedUnit);
+                updateHUD();
+                updateInspector();
+                render();
+                return;
+            }
+
+            if (clickedUnit) {
+                selectedUnit = clickedUnit;
+                audio.click();
+                computeMovesAndAttacks(selectedUnit);
+            } else {
+                selectedUnit = null;
+                reachableTiles.clear();
+                attackableTiles.clear();
+            }
+
+            updateInspector();
+            render();
+        }
+
+        function updateHUD() {
+            hudTurn.textContent = turn;
+            hudSide.textContent = activeSide;
+            hudSide.className = activeSide === 'ALLIES'
+                ? 'px-2 py-0.5 bg-[#FFFF00] text-black'
+                : 'px-2 py-0.5 bg-[#FF0000] text-white';
+            const held = countObjectivesHeld('ALLIES');
+            hudObj.textContent = `${held}/${currentScenario.objectives.length}`;
+        }
+
+        function updateInspector() {
+            const t = mapGrid[cursor.y][cursor.x];
+            inspTerrain.textContent = t.name;
+            inspDef.textContent = `+${t.def}`;
+
+            if (!selectedUnit) {
+                inspFaction.textContent = '--';
+                inspName.textContent = 'SELECT A UNIT';
+                inspType.textContent = '-';
+                inspStr.textContent = '-';
+                inspMor.textContent = '-';
+                inspMp.textContent = '-';
+                inspStatus.textContent = '-';
+                btnDig.disabled = true;
+                btnWait.disabled = true;
+                return;
+            }
+
+            inspFaction.textContent = selectedUnit.side;
+            inspFaction.style.color = selectedUnit.side === 'ALLIES' ? '#FFFF00' : '#FF0000';
+            inspName.textContent = selectedUnit.name;
+            inspType.textContent = selectedUnit.type;
+            inspStr.textContent = `${selectedUnit.str}/${selectedUnit.maxStr}`;
+            inspMor.textContent = `${selectedUnit.mor}%`;
+            inspMp.textContent = `${selectedUnit.mp}/${selectedUnit.maxMp}`;
+            inspStatus.textContent = selectedUnit.dugIn ? 'DUG IN (+2)' : (selectedUnit.acted ? 'ACTED' : 'MOBILE');
+            inspStatus.style.color = selectedUnit.dugIn ? '#00FFFF' : (selectedUnit.acted ? '#FF5555' : '#00FF00');
+
+            const canOrder = selectedUnit.side === activeSide && !selectedUnit.acted && (twoPlayerMode || activeSide === 'ALLIES');
+            btnDig.disabled = !canOrder || selectedUnit.dugIn;
+            btnWait.disabled = !canOrder;
+        }
+
+        /**
+         * ============================================================
+         * CANVAS RENDERING (CPC Mode 1 Aesthetic + NATO Counters)
+         * ============================================================
+         */
+        function render() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const tw = w / COLS;
+            const th = h / ROWS;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Draw Terrain Grid
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    const t = mapGrid[y][x];
+                    const px = x * tw;
+                    const py = y * th;
+
+                    ctx.fillStyle = t.color;
+                    ctx.fillRect(px, py, tw, th);
+
+                    // Subtle terrain pattern details
+                    if (t.id === 'WOODS') {
+                        ctx.fillStyle = '#008800';
+                        ctx.fillRect(px + tw * 0.2, py + th * 0.2, tw * 0.25, th * 0.25);
+                        ctx.fillRect(px + tw * 0.55, py + th * 0.5, tw * 0.25, th * 0.25);
+                    } else if (t.id === 'TOWN') {
+                        ctx.fillStyle = '#404040';
+                        ctx.fillRect(px + tw * 0.15, py + th * 0.15, tw * 0.3, th * 0.3);
+                        ctx.fillRect(px + tw * 0.52, py + th * 0.52, tw * 0.3, th * 0.3);
+                    } else if (t.id === 'RIVER') {
+                        ctx.fillStyle = '#00FFFF';
+                        ctx.fillRect(px + tw * 0.1, py + th * 0.3, tw * 0.8, 2);
+                        ctx.fillRect(px + tw * 0.2, py + th * 0.65, tw * 0.6, 2);
+                    } else if (t.id === 'BRIDGE') {
+                        ctx.fillStyle = '#0000FF';
+                        ctx.fillRect(px, py, tw, th);
+                        ctx.fillStyle = '#FFFF00';
+                        ctx.fillRect(px + tw * 0.2, py, tw * 0.6, th);
+                        ctx.strokeStyle = '#000000';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(px + tw * 0.2, py, tw * 0.6, th);
+                    }
+
+                    // Grid outline
+                    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(px, py, tw, th);
+
+                    // Highlight reachable tiles
+                    const key = `${x},${y}`;
+                    if (reachableTiles.has(key)) {
+                        ctx.fillStyle = 'rgba(0, 255, 255, 0.35)';
+                        ctx.fillRect(px + 1, py + 1, tw - 2, th - 2);
+                        ctx.strokeStyle = '#00FFFF';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(px + 2, py + 2, tw - 4, th - 4);
+                    }
+
+                    // Highlight attackable tiles
+                    if (attackableTiles.has(key)) {
+                        ctx.fillStyle = 'rgba(255, 0, 0, 0.42)';
+                        ctx.fillRect(px + 1, py + 1, tw - 2, th - 2);
+                        ctx.strokeStyle = '#FF0000';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(px + 2, py + 2, tw - 4, th - 4);
+                    }
+                }
+            }
+
+            // 2. Draw Objective Flags
+            for (const obj of currentScenario.objectives) {
+                const px = obj.x * tw;
+                const py = obj.y * th;
+                ctx.strokeStyle = '#FFFF00';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(px + 2, py + 2, tw - 4, th - 4);
+            }
+
+            // 3. Draw NATO Unit Counters
+            for (const u of units) {
+                if (u.str <= 0) continue;
+                const px = u.x * tw + 4;
+                const py = u.y * th + 4;
+                const uw = tw - 8;
+                const uh = th - 8;
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                ctx.fillRect(px + 2, py + 2, uw, uh);
+
+                // Counter background
+                ctx.fillStyle = u.side === 'ALLIES' ? '#FFFF00' : '#FF0000';
+                ctx.fillRect(px, py, uw, uh);
+
+                ctx.strokeStyle = (selectedUnit === u) ? '#00FFFF' : '#000000';
+                ctx.lineWidth = (selectedUnit === u) ? 3 : 2;
+                ctx.strokeRect(px, py, uw, uh);
+
+                // NATO Symbol Box
+                const fg = u.side === 'ALLIES' ? '#000000' : '#FFFFFF';
+                ctx.strokeStyle = fg;
+                ctx.fillStyle = fg;
+                ctx.lineWidth = 2;
+
+                const mx = px + uw / 2;
+                const my = py + uh * 0.42;
+
+                if (u.type === 'INF' || u.type === 'PARA') {
+                    ctx.beginPath();
+                    ctx.moveTo(px + 5, py + 5);
+                    ctx.lineTo(px + uw - 5, py + uh * 0.68);
+                    ctx.moveTo(px + uw - 5, py + 5);
+                    ctx.lineTo(px + 5, py + uh * 0.68);
+                    ctx.stroke();
+                    if (u.type === 'PARA') {
+                        ctx.beginPath();
+                        ctx.arc(mx, py + uh * 0.68, 4, Math.PI, 0);
+                        ctx.stroke();
+                    }
+                } else if (u.type === 'ARM') {
+                    ctx.beginPath();
+                    ctx.ellipse(mx, my, uw * 0.3, uh * 0.2, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else if (u.type === 'ART') {
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (u.type === 'HQ') {
+                    ctx.font = 'bold 10px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('HQ', mx, my + 4);
+                }
+
+                // Strength number bottom strip
+                ctx.fillStyle = u.side === 'ALLIES' ? '#000080' : '#000000';
+                ctx.fillRect(px + 1, py + uh - 12, uw - 2, 11);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 9px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(u.dugIn ? `${u.str}*` : `${u.str}`, mx, py + uh - 3);
+            }
+
+            // 4. Cursor Highlight
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 2]);
+            ctx.strokeRect(cursor.x * tw + 1, cursor.y * th + 1, tw - 2, th - 2);
+            ctx.setLineDash([]);
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.max(320, Math.floor(rect.width));
+            canvas.height = Math.max(240, Math.floor(rect.height));
+            render();
+        }
+
+        /**
+         * ============================================================
+         * INPUT & UI EVENTS
+         * ============================================================
+         */
+        canvas.addEventListener('click', (e) => {
+            audio.init();
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            const tx = Math.floor((mx / rect.width) * COLS);
+            const ty = Math.floor((my / rect.height) * ROWS);
+            if (tx >= 0 && tx < COLS && ty >= 0 && ty < ROWS) {
+                handleTileClick(tx, ty);
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (!titleOverlay.classList.contains('hidden')) return;
+            if (gameOver) return;
+
+            if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'ArrowUp') cursor.y = Math.max(0, cursor.y - 1);
+            if (e.code === 'ArrowDown') cursor.y = Math.min(ROWS - 1, cursor.y + 1);
+            if (e.code === 'ArrowLeft') cursor.x = Math.max(0, cursor.x - 1);
+            if (e.code === 'ArrowRight') cursor.x = Math.min(COLS - 1, cursor.x + 1);
+            if (e.code === 'Enter' || e.code === 'Space') handleTileClick(cursor.x, cursor.y);
+            if (e.code === 'KeyE') endTurn();
+            if (e.code === 'KeyD') btnDig.click();
+            if (e.code === 'KeyW') btnWait.click();
+
+            updateInspector();
+            render();
+        });
+
+        btnDig.addEventListener('click', () => {
+            if (!selectedUnit || selectedUnit.side !== activeSide || selectedUnit.acted) return;
+            selectedUnit.dugIn = true;
+            selectedUnit.mp = 0;
+            selectedUnit.acted = true;
+            audio.dig();
+            addLog(`${selectedUnit.name} DIGS IN (+2 DEF).`, '#00FFFF');
+            computeMovesAndAttacks(selectedUnit);
+            updateInspector();
+            render();
+        });
+
+        btnWait.addEventListener('click', () => {
+            if (!selectedUnit || selectedUnit.side !== activeSide) return;
+            selectedUnit.acted = true;
+            selectedUnit.mp = 0;
+            audio.click();
+            reachableTiles.clear();
+            attackableTiles.clear();
+            updateInspector();
+            render();
+        });
+
+        btnEndTurn.addEventListener('click', endTurn);
+
+        document.querySelectorAll('.scenario-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedScenarioIdx = Number(btn.dataset.scenario);
+                document.querySelectorAll('.scenario-btn').forEach(b => {
+                    b.className = 'scenario-btn cpc-btn py-2.5 px-2 text-[8px] sm:text-[9px]';
+                });
+                btn.className = 'scenario-btn cpc-btn py-2.5 px-2 text-[8px] sm:text-[9px] bg-[#FFFF00] text-[#000080]';
+                audio.init();
+                audio.click();
+            });
+        });
+
+        document.getElementById('mode-1p').addEventListener('click', () => {
+            twoPlayerMode = false;
+            document.getElementById('mode-1p').className = 'cpc-btn py-2 px-4 text-[9px] sm:text-[10px] bg-[#00FFFF] text-[#000080] border-[#00FFFF]';
+            document.getElementById('mode-2p').className = 'cpc-btn cpc-btn-cyan py-2 px-4 text-[9px] sm:text-[10px]';
+            audio.init();
+            audio.click();
+        });
+
+        document.getElementById('mode-2p').addEventListener('click', () => {
+            twoPlayerMode = true;
+            document.getElementById('mode-2p').className = 'cpc-btn py-2 px-4 text-[9px] sm:text-[10px] bg-[#FF0000] text-white border-[#FF0000]';
+            document.getElementById('mode-1p').className = 'cpc-btn cpc-btn-cyan py-2 px-4 text-[9px] sm:text-[10px]';
+            audio.init();
+            audio.click();
+        });
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('go-restart').addEventListener('click', () => {
+            goOverlay.classList.add('hidden');
+            titleOverlay.classList.remove('hidden');
+        });
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            titleOverlay.classList.remove('hidden');
+        });
+        document.getElementById('mute-btn').addEventListener('click', (e) => {
+            audio.init();
+            const muted = audio.toggle();
+            e.target.textContent = muted ? 'SND:OFF' : 'SND:ON';
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = () => {
+            resizeCanvas();
+            render();
+        };
+    </script>
+</body>
+</html>
